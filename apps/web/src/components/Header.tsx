@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Cpu,
   LogOut,
+  Presentation,
   Radio,
   ShieldCheck,
   Sparkles,
@@ -12,7 +13,11 @@ import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { BSC_TESTNET_CHAIN_ID, truncateAddress } from "../lib/constants";
 import { useVault } from "../context/VaultContext";
 
-export const Header: React.FC = () => {
+interface HeaderProps {
+  onOpenPitchDeck: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({ onOpenPitchDeck }) => {
   const { mode, setMode, agentConnection, frozen } = useVault();
   const { address, isConnected, chainId } = useAccount();
   const { connect, connectors, isPending } = useConnect();
@@ -103,6 +108,16 @@ export const Header: React.FC = () => {
 
         {/* Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* Interactive Pitch Deck Trigger (#pitch) */}
+          <button
+            type="button"
+            onClick={onOpenPitchDeck}
+            className="luxury-btn inline-flex items-center gap-1.5 rounded-full border border-[#DFC496]/28 bg-[#DFC496]/[0.08] px-3.5 py-2 text-xs font-medium text-[#DFC496] hover:bg-[#DFC496]/[0.15]"
+          >
+            <Presentation className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <span>Pitch Deck</span>
+          </button>
+
           {/* Serene Segmented Mode Switch */}
           <div className="inline-flex rounded-full border border-white/[0.08] bg-[#111114] p-1 text-xs">
             <button

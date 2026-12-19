@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, ExternalLink, Flame, Lock, Shield, type LucideIcon } from "lucide-react";
 import { Header } from "./components/Header";
 import { HeroBanner } from "./components/HeroBanner";
@@ -7,6 +7,7 @@ import { VaultPolicyTab } from "./components/VaultPolicyTab";
 import { AgentFirewallTab } from "./components/AgentFirewallTab";
 import { DarkOrdersAuditorTab } from "./components/DarkOrdersAuditorTab";
 import { RedTeamLabTab } from "./components/RedTeamLabTab";
+import { PitchDeckView, type PitchJumpTarget } from "./components/PitchDeckView";
 import {
   BSCSCAN_TESTNET_URL,
   DEFAULT_GOVERNOR_ADDRESS,
@@ -30,10 +31,59 @@ const TABS: Array<{
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("vault");
+  const [showPitchDeck, setShowPitchDeck] = useState<boolean>(
+    () => typeof window !== "undefined" && window.location.hash === "#pitch"
+  );
+  const splitViewRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
+
+  const openPitchDeck = useCallback(() => {
+    setShowPitchDeck(true);
+    if (typeof window !== "undefined" && window.location.hash !== "#pitch") {
+      window.history.replaceState(null, "", "#pitch");
+    }
+  }, []);
+
+  const closePitchDeck = useCallback(() => {
+    setShowPitchDeck(false);
+    if (typeof window !== "undefined" && window.location.hash === "#pitch") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncHash = () => {
+      setShowPitchDeck(window.location.hash === "#pitch");
+    };
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  const handleJumpFromPitch = useCallback(
+    (target: PitchJumpTarget) => {
+      closePitchDeck();
+      if (target === "split-view") {
+        setActiveTab("vault");
+        setTimeout(() => {
+          splitViewRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 60);
+        return;
+      }
+      setActiveTab(target);
+      setTimeout(() => {
+        workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    },
+    [closePitchDeck]
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0A0A0C] text-[#F5F5F7]">
-      <Header />
+      <Header onOpenPitchDeck={openPitchDeck} />
+
+      {showPitchDeck && (
+        <PitchDeckView onClose={closePitchDeck} onJumpToLive={handleJumpFromPitch} />
+      )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         <div className="animate-luxury-enter">
@@ -41,12 +91,17 @@ export const App: React.FC = () => {
         </div>
 
         {/* Signature Experience Moment: Public BscScan Handles vs Owner EIP-712 Decrypted State */}
-        <div className="animate-luxury-enter" style={{ animationDelay: "75ms" }}>
+        <div
+          ref={splitViewRef}
+          className="animate-luxury-enter"
+          style={{ animationDelay: "75ms" }}
+        >
           <SplitScreenCipherView />
         </div>
 
         {/* 4 Interactive Workspace Tabs — Serene Pearl-White Segmented Pill Navigation */}
         <section
+          ref={workspaceRef}
           className="animate-luxury-enter space-y-6"
           style={{ animationDelay: "150ms" }}
         >

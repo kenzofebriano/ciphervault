@@ -10,8 +10,9 @@
 Built for the **Zama Confidential Onchain Finance Track on BNB Smart Chain** (HackQuest).
 
 - **Live Web App:** [https://ciphervault-fhe.vercel.app](https://ciphervault-fhe.vercel.app)
+- **Interactive 8-Slide Pitch Deck:** [https://ciphervault-fhe.vercel.app/#pitch](https://ciphervault-fhe.vercel.app/#pitch)
 - **GitHub Repository:** [https://github.com/kenzofebriano/ciphervault](https://github.com/kenzofebriano/ciphervault)
-- **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97):** [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)
+- **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97):** [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) · [Verified Source on Sourcify](https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)
 
 ---
 
@@ -111,18 +112,18 @@ In Zama FHEVM, ACL permissions are bound to specific ciphertext handle IDs. When
 
 | Contract | Role | Address (BNB Smart Chain Testnet — Chain ID `97`) |
 | :--- | :--- | :--- |
-| **`CipherVaultGovernor`** | CipherVault FHE Spend Governor, Dark Orders & EIP-712 Firewall | [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) ([Deploy Tx](https://testnet.bscscan.com/tx/0x91f81223287b7ff2e48b11e6640193ea7a343a25082943cad884b1fedafff802)) |
+| **`CipherVaultGovernor`** | CipherVault FHE Spend Governor, Dark Orders & EIP-712 Firewall | [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) ([Deploy Tx](https://testnet.bscscan.com/tx/0x91f81223287b7ff2e48b11e6640193ea7a343a25082943cad884b1fedafff802) · [Sourcify Verified](https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)) |
 | **`cUSDCMock`** | Official Zama ERC-7984 Confidential USDC | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | **`USDCMock`** | Underlying ERC-20 Testnet USDC (6 decimals) | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
 | **`WrappersRegistry`** | Official Zama ERC-7984 Wrapper Registry | [`0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43`](https://testnet.bscscan.com/address/0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43) |
 | **`ACL`** | Zama Access Control List | [`0x9Adac873Ae2f737AF011f0778305Cff0B220ac36`](https://testnet.bscscan.com/address/0x9Adac873Ae2f737AF011f0778305Cff0B220ac36) |
 | **`FHEVMExecutor`** | Zama FHE Coprocessor Executor | [`0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08`](https://testnet.bscscan.com/address/0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08) |
-| **`InputVerifier`** | Zama ZKPoK Encrypted Input Verifier | [`0xDd378841F0125656b97818d9d371e1027Df4c424`](https://testnet.bscscan.com/address/0xDd378841F0125656b97818d97371e1027Df4c424) |
+| **`InputVerifier`** | Zama ZKPoK Encrypted Input Verifier | [`0xDd378841F0125656b97818d9d371e1027Df4c424`](https://testnet.bscscan.com/address/0xDd378841F0125656b97818d9d371e1027Df4c424) |
 | **`KMSVerifier`** | Zama Key Management System Verifier | [`0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB`](https://testnet.bscscan.com/address/0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB) |
 | **`DecryptionGateway`** | Zama Decryption Gateway | [`0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478`](https://testnet.bscscan.com/address/0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478) |
 
-- **Primary RPC:** `https://data-seed-prebsc-1-s1.binance.org:8545/`
-- **Fallback RPC:** `https://bsc-testnet-rpc.publicnode.com`
+- **Primary RPC:** `https://bsc-testnet-rpc.publicnode.com`
+- **Fallback RPC:** `https://bsc-testnet.drpc.org`
 - **Zama Testnet Relayer:** `https://relayer.testnet.zama.org`
 
 ---
@@ -158,9 +159,10 @@ npm install
 npm run compile
 npm test
 
-# Optional: Deploy to BNB Smart Chain Testnet (requires DEPLOYER_PRIVATE_KEY in .env with tBNB)
+# Optional: Deploy & verify on BNB Smart Chain Testnet (requires DEPLOYER_PRIVATE_KEY in .env with tBNB)
 cp .env.example .env
 npm run deploy:bscTestnet
+npm run verify:bscTestnet
 ```
 
 ### 2. AI Agent & Pre-Trade Security Firewall API (`packages/agent`)

@@ -23,7 +23,14 @@ CipherVault replaces direct agent operator rights with a **Dual-Layer Cryptograp
 - **Real Confidential Finance Primitive, Not Cosmetic Encryption:** Uses Zama FHEVM on BSC Testnet (`Chain ID: 97`) directly with official Zama `cUSDCMock` (`0xbD875FBC6048461f703691793049Da082CeF9e78`), `ACL`, `FHEVMExecutor`, and `KMSVerifier`.
 - **Branchless Side-Channel Resistance:** Solves a genuine flaw where cleartext EVM fails—preventing both MEV/competitor budget scraping and binary-search cap probing via `FHE.select` clamping and encrypted `euint8` status codes.
 - **Compliance-Ready Architecture:** Keeps addresses, risk scores, and freeze controls public for AML/auditability while encrypting all financial quantities (`maxPerTx`, `dailyCap`, `spentToday`, `amount`, `triggerPrice`, `lastStatus`) and supporting revocable auditor ACLs.
-- **Judge-Ready UX:** Includes an always-visible **Split-Screen BscScan Public Ciphertext vs. Owner EIP-712 Decrypted View**, a **4-Vector Red-Team Attack Lab**, and both **Interactive Judge Sandbox Mode** and **Live BSC Testnet Wallet Mode**.
+- **Judge-Ready UX & Interactive Pitch Deck:** Includes a built-in **8-Slide Interactive Pitch Deck (`/#pitch`)**, an always-visible **Split-Screen BscScan Public Ciphertext vs. Owner EIP-712 Decrypted View**, a **4-Vector Red-Team Attack Lab**, **Sourcify-verified contract source code**, and both **Interactive Judge Sandbox Mode** and **Live BSC Testnet Wallet Mode**.
+
+### Submission Links
+- **Live Web App:** `https://ciphervault-fhe.vercel.app`
+- **Interactive 8-Slide Pitch Deck:** `https://ciphervault-fhe.vercel.app/#pitch`
+- **GitHub Repository:** `https://github.com/kenzofebriano/ciphervault`
+- **BSC Testnet `CipherVaultGovernor` (Chain ID 97):** `https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`
+- **Verified Solidity Source (Sourcify):** `https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`
 
 ---
 
@@ -71,7 +78,8 @@ Don't trust slides—attack it yourself.
 CipherVault ships with an interactive **4-Vector Red-Team Attack Lab** (Prompt-Injection Drain, 99% Sell-Tax Honeypot, Unverified Upgradeable Proxy, and FHE Budget Overflow Clamp) + zero-setup Judge Sandbox & Live BSC Testnet Mode.
 
 Live Demo: https://ciphervault-fhe.vercel.app
-BSC Testnet Contract: https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53
+Pitch Deck: https://ciphervault-fhe.vercel.app/#pitch
+Verified Contract (Chain 97): https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53
 Repo: https://github.com/kenzofebriano/ciphervault
 Built for @zama_fhe Confidential Onchain Finance on @BNBCHAIN!
 

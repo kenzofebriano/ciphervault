@@ -9,6 +9,7 @@
     "test": "hardhat test",
     "clean": "hardhat clean",
     "deploy:bscTestnet": "hardhat run scripts/deploy.ts --network bscTestnet",
+    "verify:bscTestnet": "node scripts/verify-sourcify.mjs",
     "export:abi": "ts-node scripts/export-abi.ts"
   },
   "dependencies": {
