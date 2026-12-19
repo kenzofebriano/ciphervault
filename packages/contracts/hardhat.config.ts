@@ -1,7 +1,13 @@
 import * as dotenv from "dotenv";
 dotenv.config();
 
-import "@fhevm/hardhat-plugin";
+const isBscTestnetRun =
+  process.env.HARDHAT_NETWORK === "bscTestnet" ||
+  process.argv.includes("bscTestnet");
+
+if (!isBscTestnetRun) {
+  require("@fhevm/hardhat-plugin");
+}
 import "@nomicfoundation/hardhat-ethers";
 import "@nomicfoundation/hardhat-chai-matchers";
 import "@nomicfoundation/hardhat-network-helpers";
@@ -44,7 +50,7 @@ const config: HardhatUserConfig = {
       chainId: 97,
       url:
         process.env.BSC_TESTNET_RPC_URL ||
-        "https://data-seed-prebsc-1-s1.binance.org:8545/",
+        "https://bsc-testnet-rpc.publicnode.com",
       accounts: bscAccounts,
     },
   },

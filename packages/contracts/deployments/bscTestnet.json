@@ -1,7 +1,7 @@
 {
   "chainId": 97,
   "network": "bscTestnet",
-  "cipherVaultGovernor": "0x0000000000000000000000000000000000000000",
+  "cipherVaultGovernor": "0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53",
   "cUSDCMock": "0xbD875FBC6048461f703691793049Da082CeF9e78",
   "usdcMock": "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC",
   "abi": [

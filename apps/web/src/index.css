@@ -2,64 +2,496 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-canvas: #0a0a0c;
+  --bg-surface: #111114;
+  --bg-recessed: #0d0d10;
+  --bg-hover: #17171b;
+
+  --border-hairline: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-champagne: rgba(223, 196, 150, 0.28);
+
+  --fg-primary: #f5f5f7;
+  --fg-secondary: #a1a1aa;
+  --fg-muted: #71717a;
+
+  --action-pearl: #f4f4f5;
+  --action-pearl-ink: #0a0a0c;
+
+  --accent-champagne: #dfc496;
+  --accent-champagne-soft: rgba(223, 196, 150, 0.08);
+
+  --state-safe: #6ee7b7;
+  --state-safe-bg: rgba(52, 211, 153, 0.08);
+  --state-warn: #fcd34d;
+  --state-warn-bg: rgba(251, 191, 36, 0.08);
+  --state-danger: #fca5a5;
+  --state-danger-bg: rgba(248, 113, 113, 0.08);
+
+  --ease-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Registered @property for 60fps Liquid Champagne & Pearl border beam */
+@property --border-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes luxury-beam-spin {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+/* Silk Dual-Track Opposite-Direction Telemetry Marquee */
+@keyframes luxury-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes luxury-marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Ambient Drifting Champagne & Pearl Aurora */
+@keyframes luxury-aurora-drift {
+  0% {
+    transform: translate3d(-4%, -6%, 0) scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(6%, 4%, 0) scale(1.08);
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(-2%, 8%, 0) scale(0.98);
+    opacity: 0.24;
+  }
+}
+
+/* Periodic Champagne Light-Sheen Sweep across live on-chain ciphertext handles */
+@keyframes cipher-sheen-sweep {
+  0%, 72%, 100% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+  96% {
+    transform: translateX(140%);
+    opacity: 0;
+  }
+}
+
+/* Choreographed Blur-to-Crisp Entrance & Tab Transition */
+@keyframes luxuryEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
 @layer base {
+  html {
+    color-scheme: dark;
+    caret-color: var(--accent-champagne);
+  }
+
   body {
-    background-color: #07090e;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.11), transparent),
-      radial-gradient(ellipse 60% 45% at 90% 10%, rgba(6, 182, 212, 0.08), transparent),
-      linear-gradient(to bottom, rgba(13, 18, 28, 0.25), #07090e);
-    background-attachment: fixed;
+    background-color: var(--bg-canvas);
+    color: var(--fg-primary);
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     min-height: 100vh;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: rgba(223, 196, 150, 0.24);
+    color: var(--fg-primary);
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  :focus-visible {
+    outline: 1.5px solid var(--accent-champagne);
+    outline-offset: 2px;
+  }
+
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #07090e;
+    background: var(--bg-canvas);
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: #232329;
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #353540;
   }
 }
 
 @layer components {
+  /* Private-wealth flat card surface with delicate top specular highlight */
   .vault-card {
-    @apply rounded-2xl border border-slate-800/80 bg-[#0C1018]/90 backdrop-blur-md;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    border-radius: 14px;
   }
 
-  .vault-card-emerald {
-    @apply rounded-2xl border border-emerald-500/25 bg-[#0B1218]/95 backdrop-blur-md shadow-glow-emerald;
+  .vault-card-champagne {
+    background-color: #121110;
+    border: 1px solid rgba(223, 196, 150, 0.28);
+    box-shadow: inset 0 1px 0 rgba(223, 196, 150, 0.16);
+    border-radius: 14px;
   }
 
+  /* Responsive Champagne SpotlightCard (pointer-tracking radial sheen + border lift) */
+  .spotlight-card {
+    position: relative;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: border-color 300ms var(--ease-quart), transform 300ms var(--ease-quart);
+  }
+
+  .spotlight-card:hover {
+    border-color: rgba(223, 196, 150, 0.3);
+  }
+
+  .spotlight-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(223, 196, 150, 0.095),
+      transparent 70%
+    );
+    transition: opacity 240ms var(--ease-quart);
+  }
+
+  .spotlight-card:hover::before {
+    opacity: 1;
+  }
+
+  /* Liquid Champagne & Pearl Rotating Border Beam (8s diamond-cut titanium sweep) */
+  .luxury-border-beam {
+    position: relative;
+    border-radius: 15px;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--border-angle),
+      rgba(255, 255, 255, 0.07) 0deg,
+      rgba(255, 255, 255, 0.07) 198deg,
+      rgba(223, 196, 150, 0.45) 274deg,
+      rgba(245, 245, 247, 0.9) 310deg,
+      rgba(223, 196, 150, 0.45) 338deg,
+      rgba(255, 255, 255, 0.07) 360deg
+    );
+    animation: luxury-beam-spin 8s linear infinite;
+    box-shadow:
+      0 18px 48px -28px rgba(223, 196, 150, 0.28),
+      0 0 28px -14px rgba(223, 196, 150, 0.16);
+  }
+
+  /* Rose & Champagne Rotating Border Beam for Active Red-Team Audit Defense */
+  .luxury-border-beam-rose {
+    position: relative;
+    border-radius: 15px;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--border-angle),
+      rgba(255, 255, 255, 0.07) 0deg,
+      rgba(255, 255, 255, 0.07) 205deg,
+      rgba(252, 165, 165, 0.55) 278deg,
+      rgba(245, 245, 247, 0.88) 312deg,
+      rgba(223, 196, 150, 0.5) 340deg,
+      rgba(255, 255, 255, 0.07) 360deg
+    );
+    animation: luxury-beam-spin 6.5s linear infinite;
+    box-shadow:
+      0 18px 46px -26px rgba(252, 165, 165, 0.25),
+      0 0 26px -14px rgba(223, 196, 150, 0.14);
+  }
+
+  /* Ambient Drifting Champagne Aurora */
+  .luxury-aurora {
+    background:
+      radial-gradient(ellipse 55% 65% at 78% 18%, rgba(223, 196, 150, 0.28), transparent 68%),
+      radial-gradient(ellipse 45% 55% at 22% 88%, rgba(245, 245, 247, 0.12), transparent 68%);
+    filter: blur(36px);
+    animation: luxury-aurora-drift 14s ease-in-out infinite alternate;
+  }
+
+  /* Edge-Faded Silk Champagne Dual-Track Marquee */
+  .luxury-marquee-wrap {
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  }
+
+  .luxury-marquee-track {
+    display: flex;
+    width: max-content;
+    animation: luxury-marquee-left 34s linear infinite;
+  }
+
+  .luxury-marquee-track-reverse {
+    display: flex;
+    width: max-content;
+    animation: luxury-marquee-right 38s linear infinite;
+  }
+
+  .luxury-marquee-wrap:hover .luxury-marquee-track,
+  .luxury-marquee-wrap:hover .luxury-marquee-track-reverse {
+    animation-play-state: paused;
+  }
+
+  /* Live Breathing Pulse Dot */
+  .luxury-pulse-dot {
+    position: relative;
+    display: inline-flex;
+    width: 7px;
+    height: 7px;
+  }
+
+  .luxury-pulse-dot::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.45;
+    animation: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .luxury-pulse-dot::after {
+    content: "";
+    position: relative;
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+
+  /* Subtle Champagne Light-Sheen Sweep across on-chain ciphertext rows */
+  .cipher-shimmer-row {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cipher-shimmer-row::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 55%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(223, 196, 150, 0.085) 50%,
+      transparent 100%
+    );
+    animation: cipher-sheen-sweep 7.5s var(--ease-expo) infinite;
+  }
+
+  /* Choreographed Blur-to-Crisp Entrance */
+  .animate-luxury-enter {
+    animation: luxuryEnter 380ms var(--ease-expo) both;
+  }
+
+  /* Recessed private-banking input well */
   .vault-input {
-    @apply w-full rounded-xl border border-slate-700/80 bg-[#07090E]/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition;
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: var(--bg-recessed);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    color: var(--fg-primary);
+    transition:
+      border-color 180ms var(--ease-quart),
+      box-shadow 180ms var(--ease-quart),
+      background-color 180ms var(--ease-quart);
   }
 
-  .cyber-grid-bg {
-    background-size: 28px 28px;
-    background-image:
-      linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+  .vault-input::placeholder {
+    color: #71717a;
+  }
+
+  .vault-input:focus {
+    border-color: rgba(223, 196, 150, 0.45);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(223, 196, 150, 0.14);
+  }
+
+  /* Frosted sticky HUD header */
+  .pure-hud-header {
+    background: rgba(10, 10, 12, 0.84);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    border-bottom: 1px solid var(--border-hairline);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  }
+
+  /* Pure-CSS Confidential Redacted Text — hover/focus to unblur (0 JS) */
+  .pure-redacted {
+    filter: blur(6px);
+    transition:
+      filter 220ms var(--ease-quart),
+      opacity 220ms var(--ease-quart);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .pure-redacted-group:hover .pure-redacted,
+  .pure-redacted-group:focus-within .pure-redacted,
+  .pure-redacted:hover,
+  .pure-redacted:focus {
+    filter: blur(0px);
+    user-select: text;
+  }
+
+  /* Spring-smooth luxury button press & hover micro-lift */
+  .luxury-btn,
+  .pure-tactile-btn {
+    transition:
+      transform 200ms var(--ease-expo),
+      background-color 200ms var(--ease-quart),
+      border-color 200ms var(--ease-quart),
+      box-shadow 200ms var(--ease-quart),
+      color 200ms var(--ease-quart);
+  }
+
+  .luxury-btn:hover:not(:disabled),
+  .pure-tactile-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .luxury-btn:active:not(:disabled),
+  .pure-tactile-btn:active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+
+  /* Quiet 3-bar vertical signal indicators */
+  .pure-signal-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 10px;
+  }
+
+  .pure-signal-bars span {
+    display: block;
+    width: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.14);
+    transition: background-color 180ms var(--ease-quart);
+  }
+
+  .pure-signal-bars span:nth-child(1) {
+    height: 4px;
+  }
+
+  .pure-signal-bars span:nth-child(2) {
+    height: 7px;
+  }
+
+  .pure-signal-bars span:nth-child(3) {
+    height: 10px;
+  }
+
+  .pure-signal-safe span:nth-child(1) {
+    background: var(--state-safe);
+  }
+
+  .pure-signal-caution span:nth-child(1),
+  .pure-signal-caution span:nth-child(2) {
+    background: var(--state-warn);
+  }
+
+  .pure-signal-blocked span:nth-child(1),
+  .pure-signal-blocked span:nth-child(2),
+  .pure-signal-blocked span:nth-child(3) {
+    background: var(--state-danger);
+  }
+
+  .pure-signal-champagne span {
+    background: var(--accent-champagne);
+  }
+
+  .pure-signal-dark span {
+    background: var(--action-pearl-ink);
   }
 
   .shimmer-bar {
     background: linear-gradient(
       90deg,
-      rgba(16, 185, 129, 0.05) 0%,
-      rgba(6, 182, 212, 0.22) 50%,
-      rgba(16, 185, 129, 0.05) 100%
+      rgba(223, 196, 150, 0.1) 0%,
+      rgba(245, 245, 247, 0.65) 50%,
+      rgba(223, 196, 150, 0.1) 100%
     );
     background-size: 200% 100%;
-    animation: shimmer 2.4s linear infinite;
+    animation: shimmer 2s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luxury-border-beam,
+  .luxury-border-beam-rose,
+  .luxury-aurora,
+  .luxury-marquee-track,
+  .luxury-marquee-track-reverse,
+  .cipher-shimmer-row::after,
+  .luxury-pulse-dot::before,
+  .animate-luxury-enter,
+  .shimmer-bar {
+    animation: none !important;
+  }
+
+  .luxury-btn,
+  .pure-tactile-btn,
+  .pure-redacted,
+  .spotlight-card,
+  .spotlight-card::before {
+    transition: none !important;
   }
 }

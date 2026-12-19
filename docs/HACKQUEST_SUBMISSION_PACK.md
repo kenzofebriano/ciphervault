@@ -70,7 +70,9 @@ Don't trust slides—attack it yourself.
 
 CipherVault ships with an interactive **4-Vector Red-Team Attack Lab** (Prompt-Injection Drain, 99% Sell-Tax Honeypot, Unverified Upgradeable Proxy, and FHE Budget Overflow Clamp) + zero-setup Judge Sandbox & Live BSC Testnet Mode.
 
-Repo & Demo: `<INSERT_GITHUB_REPO_URL>`
+Live Demo: https://ciphervault-fhe.vercel.app
+BSC Testnet Contract: https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53
+Repo: `<INSERT_GITHUB_REPO_URL>`
 Built for @zama_fhe Confidential Onchain Finance on @BNBCHAIN!
 
 ---

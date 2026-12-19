@@ -1,7 +1,7 @@
 export const BSC_TESTNET_CHAIN_ID = 97 as const;
 
-export const BSC_TESTNET_RPC_PRIMARY = "https://data-seed-prebsc-1-s1.binance.org:8545/";
-export const BSC_TESTNET_RPC_FALLBACK = "https://bsc-testnet-rpc.publicnode.com";
+export const BSC_TESTNET_RPC_PRIMARY = "https://bsc-testnet-rpc.publicnode.com";
+export const BSC_TESTNET_RPC_FALLBACK = "https://bsc-testnet.drpc.org";
 export const BSCSCAN_TESTNET_URL = "https://testnet.bscscan.com";
 export const ZAMA_RELAYER_URL = "https://relayer.testnet.zama.org";
 
@@ -23,7 +23,7 @@ export const DEFAULT_GOVERNOR_ADDRESS = (
   import.meta.env.VITE_GOVERNOR_ADDRESS.startsWith("0x") &&
   import.meta.env.VITE_GOVERNOR_ADDRESS.length === 42
     ? import.meta.env.VITE_GOVERNOR_ADDRESS
-    : "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+    : "0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53"
 ) as `0x${string}`;
 
 export const DEMO_ADDRESSES = {

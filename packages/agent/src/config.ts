@@ -116,10 +116,10 @@ export const config = {
   networkName: "BNB Smart Chain Testnet",
   primaryRpcUrl:
     process.env.BSC_TESTNET_RPC_URL ||
-    "https://data-seed-prebsc-1-s1.binance.org:8545/",
+    "https://bsc-testnet-rpc.publicnode.com",
   fallbackRpcUrl:
     process.env.BSC_TESTNET_FALLBACK_RPC_URL ||
-    "https://bsc-testnet-rpc.publicnode.com",
+    "https://bsc-testnet.drpc.org",
   blockExplorerUrl: "https://testnet.bscscan.com",
   zamaRelayerUrl: "https://relayer.testnet.zama.org",
   contracts: ZAMA_BSC_TESTNET_CONTRACTS,

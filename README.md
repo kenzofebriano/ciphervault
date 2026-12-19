@@ -9,6 +9,9 @@
 
 Built for the **Zama Confidential Onchain Finance Track on BNB Smart Chain** (HackQuest).
 
+- **Live Web App:** [https://ciphervault-fhe.vercel.app](https://ciphervault-fhe.vercel.app)
+- **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97):** [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)
+
 ---
 
 ## 1. The Problem: Why Autonomous AI Agents + ERC-7984 Is a Catastrophic Drain Vector
@@ -107,7 +110,7 @@ In Zama FHEVM, ACL permissions are bound to specific ciphertext handle IDs. When
 
 | Contract | Role | Address (BNB Smart Chain Testnet — Chain ID `97`) |
 | :--- | :--- | :--- |
-| **`CipherVaultGovernor`** | CipherVault FHE Spend Governor, Dark Orders & EIP-712 Firewall | *Deploy via `npm run deploy:bscTestnet` -> written to `packages/contracts/deployments/bscTestnet.json`* |
+| **`CipherVaultGovernor`** | CipherVault FHE Spend Governor, Dark Orders & EIP-712 Firewall | [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) ([Deploy Tx](https://testnet.bscscan.com/tx/0x91f81223287b7ff2e48b11e6640193ea7a343a25082943cad884b1fedafff802)) |
 | **`cUSDCMock`** | Official Zama ERC-7984 Confidential USDC | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | **`USDCMock`** | Underlying ERC-20 Testnet USDC (6 decimals) | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
 | **`WrappersRegistry`** | Official Zama ERC-7984 Wrapper Registry | [`0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43`](https://testnet.bscscan.com/address/0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43) |

@@ -23,6 +23,7 @@ import {
   truncateHandle,
 } from "../lib/constants";
 import { useVault } from "../context/VaultContext";
+import { SpotlightCard } from "./ui/SpotlightCard";
 
 export const DarkOrdersAuditorTab: React.FC = () => {
   const {
@@ -39,7 +40,6 @@ export const DarkOrdersAuditorTab: React.FC = () => {
     revokeAuditor,
   } = useVault();
 
-  // Dark Order Form
   const [recipient, setRecipient] = useState<string>(DEMO_ADDRESSES.verifiedVendor);
   const [orderAmount, setOrderAmount] = useState<string>("200");
   const [triggerPrice, setTriggerPrice] = useState<string>("585");
@@ -49,9 +49,8 @@ export const DarkOrdersAuditorTab: React.FC = () => {
   const [orderError, setOrderError] = useState<string | null>(null);
   const [lastExecMsg, setLastExecMsg] = useState<string | null>(null);
 
-  // Auditor Form
   const [auditorAddr, setAuditorAddr] = useState<string>(DEMO_ADDRESSES.complianceAuditor);
-  const [auditorLabel, setAuditorLabel] = useState<string>("Deloitte / Institutional Auditor");
+  const [auditorLabel, setAuditorLabel] = useState<string>("Institutional SOC2 Auditor");
   const [auditorHours, setAuditorHours] = useState<number>(24);
   const [auditorError, setAuditorError] = useState<string | null>(null);
   const [inspectingAuditor, setInspectingAuditor] = useState<string | null>(null);
@@ -83,8 +82,8 @@ export const DarkOrdersAuditorTab: React.FC = () => {
     const meta = STATUS_CODES[res.statusCode];
     setLastExecMsg(
       res.filled
-        ? `Order #${orderId} FILLED at BNB $${oraclePrice} (${meta.code} · ${meta.constant}) — confidential cUSDC transferred!`
-        : `Order #${orderId} SKIPPED at BNB $${oraclePrice} (${meta.code} · ${meta.constant}) — FHE.select() clamped to 0 without revealing your trigger price!`
+        ? `Order #${orderId} filled at BNB $${oraclePrice} (${meta.code} · ${meta.constant}) — confidential cUSDC transferred.`
+        : `Order #${orderId} skipped at BNB $${oraclePrice} (${meta.code} · ${meta.constant}) — FHE.select() clamped to 0 without revealing your trigger price.`
     );
   };
 
@@ -106,149 +105,152 @@ export const DarkOrdersAuditorTab: React.FC = () => {
   const statusMeta = STATUS_CODES[lastStatus];
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* LEFT 7 COLS: MEV-PROOF DARK LIMIT ORDERS */}
-      <div className="space-y-5 lg:col-span-7">
-        <form onSubmit={handleCreateOrder} className="vault-card p-5">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
-                <Lock className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white">
-                  Create MEV-Proof Dark Limit Order (<code className="font-mono text-cyan-300">createDarkOrder</code>)
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Both order size & trigger price are encrypted as <code className="font-mono text-emerald-300">euint64</code> — invisible to front-runners
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                Execution Recipient / DEX Settlement Address
-              </label>
-              <input
-                type="text"
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                className="vault-input font-mono text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                Encrypted Size (cUSDC · euint64)
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={orderAmount}
-                onChange={(e) => setOrderAmount(e.target.value)}
-                className="vault-input font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                Encrypted BNB Trigger Price (USD · euint64)
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={triggerPrice}
-                onChange={(e) => setTriggerPrice(e.target.value)}
-                className="vault-input font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                Trigger Condition
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBuyBelow(true)}
-                  className={`inline-flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition ${
-                    buyBelow
-                      ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200"
-                      : "border-slate-700 bg-slate-900 text-slate-400"
-                  }`}
-                >
-                  <TrendingDown className="h-3.5 w-3.5" />
-                  Price &lt;= Trigger
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBuyBelow(false)}
-                  className={`inline-flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition ${
-                    !buyBelow
-                      ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-200"
-                      : "border-slate-700 bg-slate-900 text-slate-400"
-                  }`}
-                >
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  Price &gt;= Trigger
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                Order Expiry Window
-              </label>
-              <select
-                value={durationHours}
-                onChange={(e) => setDurationHours(Number(e.target.value))}
-                className="vault-input text-xs"
-              >
-                <option value={6}>6 Hours</option>
-                <option value={24}>24 Hours</option>
-                <option value={48}>48 Hours</option>
-                <option value={168}>7 Days</option>
-              </select>
-            </div>
-          </div>
-
-          {orderError && (
-            <div className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-              {orderError}
-            </div>
-          )}
-
-          <div className="mt-4 flex justify-end">
-            <button
-              type="submit"
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-glow-cyan hover:brightness-110 disabled:opacity-50 transition"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              {busyAction === "dark-create"
-                ? "Encrypting Trigger Price..."
-                : "Seal & Create Dark Order"}
-            </button>
-          </div>
-        </form>
-
-        {/* Active Dark Orders + Live Oracle Execution Simulator */}
-        <div className="vault-card p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-bold text-white">
-                Encrypted Dark Order Book ({darkOrders.length})
+      <div className="space-y-6 lg:col-span-7">
+        <SpotlightCard className="p-6 sm:p-7">
+          <form onSubmit={handleCreateOrder}>
+            <div className="mb-5">
+              <h3 className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[#F5F5F7]">
+                <Lock className="h-4 w-4 text-[#DFC496]" strokeWidth={1.6} />
+                <span>
+                  Create MEV-Proof Dark Limit Order (<code className="font-mono text-zinc-200">createDarkOrder</code>)
+                </span>
               </h3>
-              <p className="text-[11px] text-slate-400">
-                Simulate a public BNB oracle price tick to watch FHE fill (`4`) vs branchless skip (`5`)
+              <p className="mt-1 text-xs text-zinc-400">
+                Order size and trigger price stay encrypted as <code className="font-mono text-zinc-300">euint64</code> on-chain
               </p>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-[#070A10] px-3 py-1.5">
-              <span className="text-[11px] text-slate-400">Oracle BNB Price:</span>
-              <span className="font-mono text-xs font-bold text-cyan-300">${oraclePrice}</span>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Settlement recipient address
+                </label>
+                <input
+                  type="text"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
+                  className="vault-input font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Encrypted size (cUSDC)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={orderAmount}
+                  onChange={(e) => setOrderAmount(e.target.value)}
+                  className="vault-input font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Encrypted BNB trigger price (USD)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={triggerPrice}
+                  onChange={(e) => setTriggerPrice(e.target.value)}
+                  className="vault-input font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Trigger condition
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBuyBelow(true)}
+                    className={`luxury-btn inline-flex items-center justify-center gap-1 rounded-[10px] border px-2.5 py-2 text-xs font-medium ${
+                      buyBelow
+                        ? "border-[#DFC496]/35 bg-[#DFC496]/[0.1] text-[#DFC496]"
+                        : "border-white/[0.08] bg-[#0D0D10] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    <TrendingDown className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    Price &lt;= Trigger
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBuyBelow(false)}
+                    className={`luxury-btn inline-flex items-center justify-center gap-1 rounded-[10px] border px-2.5 py-2 text-xs font-medium ${
+                      !buyBelow
+                        ? "border-[#DFC496]/35 bg-[#DFC496]/[0.1] text-[#DFC496]"
+                        : "border-white/[0.08] bg-[#0D0D10] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    Price &gt;= Trigger
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Expiry window
+                </label>
+                <select
+                  value={durationHours}
+                  onChange={(e) => setDurationHours(Number(e.target.value))}
+                  className="vault-input text-xs"
+                >
+                  <option value={6}>6 Hours</option>
+                  <option value={24}>24 Hours</option>
+                  <option value={48}>48 Hours</option>
+                  <option value={168}>7 Days</option>
+                </select>
+              </div>
+            </div>
+
+            {orderError && (
+              <div className="mt-3.5 rounded-[10px] border border-rose-300/25 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-300/90">
+                {orderError}
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="submit"
+                disabled={busyAction !== null}
+                className="luxury-btn inline-flex items-center gap-2 rounded-full bg-[#F4F4F5] px-5 py-2.5 text-xs font-medium text-[#0A0A0C] shadow-sm hover:bg-white disabled:opacity-50"
+              >
+                <Lock className="h-3.5 w-3.5" strokeWidth={1.7} />
+                {busyAction === "dark-create"
+                  ? "Encrypting Trigger Price..."
+                  : "Seal & Create Dark Order"}
+              </button>
+            </div>
+          </form>
+        </SpotlightCard>
+
+        {/* Active Dark Orders + Live Oracle Execution Simulator */}
+        <div className="vault-card p-6 sm:p-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[#F5F5F7]">
+                Encrypted Dark Order Book{" "}
+                <span className="font-mono text-xs font-normal tabular-nums text-zinc-400">
+                  ({darkOrders.length})
+                </span>
+              </h3>
+              <p className="mt-1 text-xs text-zinc-400">
+                Simulate a public BNB oracle price tick to compare FHE fill (<code className="font-mono">4</code>) vs skip (<code className="font-mono">5</code>)
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-[#0D0D10] px-3.5 py-1.5">
+              <span className="text-xs text-zinc-400">Oracle BNB</span>
+              <span className="font-mono text-xs font-medium tabular-nums text-[#DFC496]">
+                ${oraclePrice}
+              </span>
               <input
                 type="range"
                 min={540}
@@ -256,35 +258,32 @@ export const DarkOrdersAuditorTab: React.FC = () => {
                 step={5}
                 value={oraclePrice}
                 onChange={(e) => setOraclePrice(Number(e.target.value))}
-                className="w-24 accent-cyan-400"
+                className="w-24 accent-[#DFC496]"
               />
             </div>
           </div>
 
           {lastExecMsg && (
-            <div className="mb-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
+            <div className="animate-luxury-enter mb-4 rounded-[10px] border border-[#DFC496]/25 bg-[#121110] px-4 py-3 text-xs text-zinc-200">
               {lastExecMsg}
             </div>
           )}
 
-          <div className="space-y-2.5">
+          <div className="divide-y divide-white/[0.06] border-t border-white/[0.065]">
             {darkOrders.map((order) => (
-              <div
-                key={order.id}
-                className="rounded-xl border border-slate-800 bg-[#070A10]/90 p-3.5"
-              >
+              <div key={order.id} className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-white">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-xs font-medium tabular-nums text-[#F5F5F7]">
                       Order #{order.id}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
                         order.status === "ACTIVE"
-                          ? "bg-emerald-500/15 text-emerald-300"
+                          ? "border-emerald-300/25 bg-emerald-500/[0.08] text-emerald-300/90"
                           : order.status === "FILLED"
-                            ? "bg-cyan-500/15 text-cyan-300"
-                            : "bg-slate-800 text-slate-400"
+                            ? "border-[#DFC496]/30 bg-[#DFC496]/[0.08] text-[#DFC496]"
+                            : "border-white/[0.08] bg-[#0D0D10] text-zinc-400"
                       }`}
                     >
                       {order.status}
@@ -297,49 +296,49 @@ export const DarkOrdersAuditorTab: React.FC = () => {
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => handleSimulateOrderExec(order.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50 transition"
+                        className="luxury-btn inline-flex items-center gap-1.5 rounded-full border border-[#DFC496]/30 bg-[#DFC496]/[0.08] px-3 py-1 font-mono text-[11px] font-medium tabular-nums text-[#DFC496] hover:bg-[#DFC496]/[0.15] disabled:opacity-50"
                       >
-                        <Play className="h-3 w-3" />
+                        <Play className="h-3 w-3" strokeWidth={1.6} />
                         Execute @ ${oraclePrice}
                       </button>
                       <button
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => cancelDarkOrder(order.id)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 p-1 text-slate-400 hover:border-red-500/40 hover:text-red-300 transition"
+                        className="rounded-full border border-white/[0.08] bg-[#0D0D10] p-1.5 text-zinc-400 hover:border-rose-300/35 hover:text-rose-300 transition-[color,border-color] duration-200 ease-quart"
                         title="Cancel Dark Order"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-3.5 w-3.5" strokeWidth={1.6} />
                       </button>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0B1019] p-2.5">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-500">
-                      BscScan Public View (Sealed)
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <div className="text-[11px] font-medium text-zinc-400">
+                      BscScan public handles (sealed)
                     </div>
-                    <div className="mt-1 font-mono text-[10px] text-slate-400">
-                      triggerHandle: {truncateHandle(order.triggerPriceHandle, 12, 8)}
+                    <div className="mt-1 font-mono text-[11px] text-zinc-400">
+                      trigger: {truncateHandle(order.triggerPriceHandle, 12, 8)}
                     </div>
-                    <div className="font-mono text-[10px] text-slate-400">
-                      amountHandle: {truncateHandle(order.amountHandle, 12, 8)}
+                    <div className="font-mono text-[11px] text-zinc-400">
+                      amount: {truncateHandle(order.amountHandle, 12, 8)}
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-2.5">
-                    <div className="text-[10px] uppercase tracking-wider text-emerald-400/80">
-                      Owner Private Terms
+                  <div>
+                    <div className="text-[11px] font-medium text-zinc-400">
+                      Owner private terms
                     </div>
-                    <div className="mt-1 font-mono text-xs font-bold text-white">
+                    <div className="mt-1 font-mono text-xs font-medium tabular-nums text-[#F5F5F7]">
                       {formatUsd6(order.amount)} cUSDC{" "}
-                      <span className="text-cyan-300">
+                      <span className="text-[#DFC496]">
                         {order.buyWhenPriceAtOrBelow ? "when BNB <=" : "when BNB >="} $
                         {order.triggerPrice}
                       </span>
                     </div>
-                    <div className="font-mono text-[10px] text-slate-400">
+                    <div className="font-mono text-[11px] text-zinc-400">
                       To: {truncateAddress(order.recipient)}
                     </div>
                   </div>
@@ -351,117 +350,116 @@ export const DarkOrdersAuditorTab: React.FC = () => {
       </div>
 
       {/* RIGHT 5 COLS: SELECTIVE AUDITOR COMPLIANCE (FHE.allow) */}
-      <div className="space-y-5 lg:col-span-5">
-        <form onSubmit={handleGrantAuditor} className="vault-card p-5">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30">
-                <UserCheck className="h-4 w-4" />
-              </div>
+      <div className="space-y-6 lg:col-span-5">
+        <SpotlightCard className="p-6 sm:p-7">
+          <form onSubmit={handleGrantAuditor}>
+            <div className="mb-5 flex items-start justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-white">
-                  Selective Auditor Disclosure (<code className="font-mono text-emerald-300">FHE.allow</code>)
+                <h3 className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[#F5F5F7]">
+                  <UserCheck className="h-4 w-4 text-zinc-400" strokeWidth={1.6} />
+                  <span>
+                    Selective Auditor Disclosure (<code className="font-mono text-zinc-200">FHE.allow</code>)
+                  </span>
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Grant time-bounded compliance decryption without exposing vault balance
+                <p className="mt-1 text-xs text-zinc-400">
+                  Grant time-bounded compliance decryption without revealing vault balance
                 </p>
               </div>
-            </div>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-              {activeAuditorCount} Active
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                Compliance Auditor EVM Address
-              </label>
-              <input
-                type="text"
-                value={auditorAddr}
-                onChange={(e) => setAuditorAddr(e.target.value)}
-                className="vault-input font-mono text-xs"
-              />
+              <span className="rounded-full border border-emerald-300/25 bg-emerald-500/[0.08] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-emerald-300/90">
+                {activeAuditorCount} active
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                  Auditor Label
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Compliance auditor EVM address
                 </label>
                 <input
                   type="text"
-                  value={auditorLabel}
-                  onChange={(e) => setAuditorLabel(e.target.value)}
-                  className="vault-input text-xs"
+                  value={auditorAddr}
+                  onChange={(e) => setAuditorAddr(e.target.value)}
+                  className="vault-input font-mono text-xs"
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                  TTL Window
-                </label>
-                <select
-                  value={auditorHours}
-                  onChange={(e) => setAuditorHours(Number(e.target.value))}
-                  className="vault-input text-xs"
-                >
-                  <option value={1}>1 Hour</option>
-                  <option value={24}>24 Hours</option>
-                  <option value={168}>7 Days</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Auditor label
+                  </label>
+                  <input
+                    type="text"
+                    value={auditorLabel}
+                    onChange={(e) => setAuditorLabel(e.target.value)}
+                    className="vault-input text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    TTL window
+                  </label>
+                  <select
+                    value={auditorHours}
+                    onChange={(e) => setAuditorHours(Number(e.target.value))}
+                    className="vault-input text-xs"
+                  >
+                    <option value={1}>1 Hour</option>
+                    <option value={24}>24 Hours</option>
+                    <option value={168}>7 Days</option>
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
 
-          {auditorError && (
-            <div className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-              {auditorError}
-            </div>
-          )}
+            {auditorError && (
+              <div className="mt-3.5 rounded-[10px] border border-rose-300/25 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-300/90">
+                {auditorError}
+              </div>
+            )}
 
-          <button
-            type="submit"
-            disabled={busyAction !== null}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50 transition"
-          >
-            <ShieldCheck className="h-4 w-4" />
-            {busyAction === "auditor-grant"
-              ? "Granting FHE.allow ACL..."
-              : "Grant Scoped Auditor Access"}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={busyAction !== null}
+              className="luxury-btn mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-[#DFC496]/30 bg-[#DFC496]/[0.08] px-4 py-2.5 text-xs font-medium text-[#DFC496] hover:bg-[#DFC496]/[0.15] disabled:opacity-50"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} />
+              {busyAction === "auditor-grant"
+                ? "Granting FHE.allow ACL..."
+                : "Grant Scoped Auditor Access"}
+            </button>
+          </form>
+        </SpotlightCard>
 
         {/* Active Auditors & "Inspect as Auditor" Live View */}
-        <div className="vault-card p-5">
-          <h3 className="mb-3 text-sm font-bold text-white">Authorized Compliance Auditors</h3>
+        <div className="vault-card p-6 sm:p-7">
+          <h3 className="mb-4 text-[15px] font-semibold tracking-[-0.015em] text-[#F5F5F7]">
+            Authorized Compliance Auditors
+          </h3>
 
-          <div className="space-y-2.5">
+          <div className="divide-y divide-white/[0.06] border-t border-white/[0.065]">
             {auditors.map((aud) => (
-              <div
-                key={aud.address}
-                className="rounded-xl border border-slate-800 bg-[#070A10] p-3"
-              >
+              <div key={aud.address} className="py-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-white">{aud.label}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-[#F5F5F7]">{aud.label}</span>
                       <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-bold ${
+                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${
                           aud.active
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : "bg-red-500/15 text-red-300"
+                            ? "border-emerald-300/25 bg-emerald-500/[0.08] text-emerald-300/90"
+                            : "border-rose-300/25 bg-rose-500/[0.08] text-rose-300/90"
                         }`}
                       >
-                        {aud.active ? "ACL ACTIVE" : "REVOKED"}
+                        {aud.active ? "ACTIVE" : "REVOKED"}
                       </span>
                     </div>
-                    <div className="mt-0.5 font-mono text-[11px] text-slate-400">
+                    <div className="mt-1 font-mono text-[11px] text-zinc-400">
                       {truncateAddress(aud.address, 10, 6)}
                     </div>
-                    <div className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-slate-500">
-                      <Clock className="h-3 w-3" />
+                    <div className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-500">
+                      <Clock className="h-3 w-3" strokeWidth={1.6} />
                       Expires {new Date(aud.until * 1000).toLocaleString()}
                     </div>
                   </div>
@@ -475,18 +473,18 @@ export const DarkOrdersAuditorTab: React.FC = () => {
                             inspectingAuditor === aud.address ? null : aud.address
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/25 transition"
+                        className="luxury-btn inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-[#0D0D10] px-3 py-1 text-[11px] font-medium text-zinc-200 hover:border-[#DFC496]/35"
                       >
-                        <Eye className="h-3 w-3" />
-                        {inspectingAuditor === aud.address ? "Hide View" : "Inspect as Auditor"}
+                        <Eye className="h-3 w-3 text-[#DFC496]" strokeWidth={1.6} />
+                        {inspectingAuditor === aud.address ? "Hide View" : "Inspect"}
                       </button>
                       <button
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => revokeAuditor(aud.address)}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[10px] font-semibold text-red-300 hover:bg-red-500/20 transition"
+                        className="luxury-btn inline-flex items-center justify-center gap-1 rounded-full border border-rose-300/25 bg-rose-500/[0.08] px-3 py-1 text-[11px] font-medium text-rose-300/90 hover:bg-rose-500/[0.15]"
                       >
-                        <UserX className="h-3 w-3" />
+                        <UserX className="h-3 w-3" strokeWidth={1.6} />
                         Revoke
                       </button>
                     </div>
@@ -495,55 +493,55 @@ export const DarkOrdersAuditorTab: React.FC = () => {
 
                 {/* Inspect as Auditor Scope Proof */}
                 {inspectingAuditor === aud.address && aud.active && (
-                  <div className="mt-3 rounded-xl border border-cyan-500/30 bg-[#0A111A] p-3 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-cyan-200">
+                  <div className="animate-luxury-enter mt-3.5 rounded-[10px] border border-[#DFC496]/25 bg-[#121110] p-3.5">
+                    <div className="mb-2.5 flex items-center justify-between text-xs font-medium text-[#F5F5F7]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Shield className="h-3.5 w-3.5 text-cyan-400" />
-                        Auditor Scoped Decryption Preview
+                        <Shield className="h-3.5 w-3.5 text-[#DFC496]" strokeWidth={1.6} />
+                        Auditor scoped decryption
                       </span>
-                      <span className="font-mono text-[9px] text-emerald-300">
-                        Zero-Leak Compliance
+                      <span className="font-mono text-[10px] text-[#DFC496]">
+                        Zero-leak ACL
                       </span>
                     </div>
 
-                    <div className="space-y-1.5 text-[11px]">
-                      <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
-                        <span className="inline-flex items-center gap-1 text-emerald-200">
-                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                    <div className="divide-y divide-white/[0.06] text-xs">
+                      <div className="flex items-center justify-between py-2">
+                        <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300/90" strokeWidth={1.6} />
                           spentToday
                         </span>
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-mono font-medium tabular-nums text-[#F5F5F7]">
                           ${formatUsd6(spentToday)}
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
-                        <span className="inline-flex items-center gap-1 text-emerald-200">
-                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                      <div className="flex items-center justify-between py-2">
+                        <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300/90" strokeWidth={1.6} />
                           lastStatus
                         </span>
-                        <span className="font-mono font-bold text-emerald-300">
+                        <span className="font-mono font-medium tabular-nums text-emerald-300/90">
                           {statusMeta.code} · {statusMeta.constant}
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
-                        <span className="inline-flex items-center gap-1 text-emerald-200">
-                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                      <div className="flex items-center justify-between py-2">
+                        <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300/90" strokeWidth={1.6} />
                           lastAttemptedAmount
                         </span>
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-mono font-medium tabular-nums text-[#F5F5F7]">
                           {formatUsd6(lastAttemptedAmount)} cUSDC
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between rounded-lg border border-red-500/20 bg-red-500/[0.06] px-2.5 py-1.5">
-                        <span className="inline-flex items-center gap-1 text-slate-400">
-                          <EyeOff className="h-3 w-3 text-red-400" />
-                          Total cUSDC Balance &amp; Policy Caps
+                      <div className="flex items-center justify-between pt-2.5">
+                        <span className="inline-flex items-center gap-1.5 text-zinc-400">
+                          <EyeOff className="h-3.5 w-3.5 text-rose-300/90" strokeWidth={1.6} />
+                          Vault balance &amp; caps
                         </span>
-                        <span className="font-mono text-[10px] font-bold text-red-300">
-                          ACL DENIED (SEALED)
+                        <span className="font-mono text-[11px] font-medium text-rose-300/90">
+                          ACL DENIED
                         </span>
                       </div>
                     </div>
