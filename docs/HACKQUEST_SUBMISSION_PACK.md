@@ -72,7 +72,7 @@ CipherVault ships with an interactive **4-Vector Red-Team Attack Lab** (Prompt-I
 
 Live Demo: https://ciphervault-fhe.vercel.app
 BSC Testnet Contract: https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53
-Repo: `<INSERT_GITHUB_REPO_URL>`
+Repo: https://github.com/kenzofebriano/ciphervault
 Built for @zama_fhe Confidential Onchain Finance on @BNBCHAIN!
 
 ---

@@ -10,6 +10,7 @@
 Built for the **Zama Confidential Onchain Finance Track on BNB Smart Chain** (HackQuest).
 
 - **Live Web App:** [https://ciphervault-fhe.vercel.app](https://ciphervault-fhe.vercel.app)
+- **GitHub Repository:** [https://github.com/kenzofebriano/ciphervault](https://github.com/kenzofebriano/ciphervault)
 - **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97):** [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)
 
 ---
