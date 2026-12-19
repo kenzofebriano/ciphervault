@@ -1,0 +1,9 @@
+node_modules
+artifacts
+cache
+dist
+typechain-types
+fhevmTemp
+.env
+coverage
+coverage.json

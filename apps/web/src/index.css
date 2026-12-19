@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #07090e;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.11), transparent),
+      radial-gradient(ellipse 60% 45% at 90% 10%, rgba(6, 182, 212, 0.08), transparent),
+      linear-gradient(to bottom, rgba(13, 18, 28, 0.25), #07090e);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #07090e;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+}
+
+@layer components {
+  .vault-card {
+    @apply rounded-2xl border border-slate-800/80 bg-[#0C1018]/90 backdrop-blur-md;
+  }
+
+  .vault-card-emerald {
+    @apply rounded-2xl border border-emerald-500/25 bg-[#0B1218]/95 backdrop-blur-md shadow-glow-emerald;
+  }
+
+  .vault-input {
+    @apply w-full rounded-xl border border-slate-700/80 bg-[#07090E]/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition;
+  }
+
+  .cyber-grid-bg {
+    background-size: 28px 28px;
+    background-image:
+      linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+  }
+
+  .shimmer-bar {
+    background: linear-gradient(
+      90deg,
+      rgba(16, 185, 129, 0.05) 0%,
+      rgba(6, 182, 212, 0.22) 50%,
+      rgba(16, 185, 129, 0.05) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2.4s linear infinite;
+  }
+}

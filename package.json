@@ -1,0 +1,17 @@
+{
+  "name": "ciphervault-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CipherVault — FHE-Encrypted ERC-7984 AI Treasury Spend Governor, Dark Limit Orders & Pre-Trade Web3 Security Firewall on BNB Smart Chain Testnet",
+  "license": "MIT",
+  "scripts": {
+    "contracts:compile": "npm --prefix packages/contracts run compile",
+    "contracts:test": "npm --prefix packages/contracts run test",
+    "contracts:deploy:bsc": "npm --prefix packages/contracts run deploy:bscTestnet",
+    "agent:dev": "npm --prefix packages/agent run dev",
+    "agent:test": "npm --prefix packages/agent run test",
+    "agent:build": "npm --prefix packages/agent run build",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build"
+  }
+}
