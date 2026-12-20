@@ -17,7 +17,7 @@ CipherVault replaces direct agent operator rights with a **Dual-Layer Cryptograp
 1. **Layer 1 — Off-Chain + On-Chain EIP-712 Pre-Trade Security Firewall (`packages/agent` + `CipherVaultGovernor.sol`):**
    Before any agent payment or dark order executes, CipherVault runs a prompt-injection guard and a **PUSH-skipping EVM bytecode analyzer** against live BSC Testnet RPC bytecode (`eth_getCode`), detecting phishing drainers, `SELFDESTRUCT (0xff)`, raw `DELEGATECALL (0xf4)`, EIP-1167/EIP-1967 proxies, and 12 rug-capable selectors (`mint`, `blacklist`, `setFee`, `setSellFee`, `upgradeTo`, etc.). Safe counterparties receive a single-use, time-bounded **EIP-712 `RiskAttestation`** verified on-chain via `ECDSA.recover`. Malicious targets are hard-blocked before touching funds.
 2. **Layer 2 — On-Chain Zama FHE Coprocessor Spend Governor (`CipherVaultGovernor.sol`):**
-   Per-transaction caps (`maxPerTx`), daily budgets (`dailyCap`), cumulative spend (`spentToday`), and dark limit-order `triggerPrice` are stored as **`euint64` ciphertexts**. Payments are evaluated **branchlessly** (`FHE.le`, `FHE.and`, `FHE.select`)—over-budget requests are silently clamped to `0` instead of reverting, eliminating revert side-channel leaks. Encrypted `euint8` status receipts (`0..5`) and time-bounded **Selective Auditor Disclosure** (`FHE.allow` + handle-rotation revocation via `FHE.add(handle, 0)`) deliver institutional compliance without exposing private budgets.
+   Per-transaction caps (`maxPerTx`), daily budgets (`dailyCap`), cumulative spend (`spentToday`), and dark limit-order `triggerPrice` are stored as **`euint64` ciphertexts**. Payments are evaluated **branchlessly** (`FHE.le`, `FHE.and`, `FHE.select`)—over-budget requests are silently clamped to `0` instead of reverting, eliminating revert side-channel leaks. Encrypted `euint8` status receipts (`0..6`) and time-bounded **Selective Auditor Disclosure** (`FHE.allow` + handle-rotation revocation via `FHE.add(handle, 0)`) deliver institutional compliance without exposing private budgets.
 
 ### Track Alignment — Zama Confidential Onchain Finance on BNB Smart Chain
 - **Real Confidential Finance Primitive, Not Cosmetic Encryption:** Uses Zama FHEVM on BSC Testnet (`Chain ID: 97`) directly with official Zama `cUSDCMock` (`0xbD875FBC6048461f703691793049Da082CeF9e78`), `ACL`, `FHEVMExecutor`, and `KMSVerifier`.
@@ -64,7 +64,7 @@ If a spend-cap contract reverts on overflow, attackers binary-search your exact 
 
 CipherVault evaluates `FHE.le` + `FHE.and` + `FHE.select` over `euint64` ciphertexts:
 - Over-budget tx? Silently clamped to `0 cUSDC` (no revert leak).
-- Outcome stored as encrypted `euint8` (`0..5`), decryptable only by the vault owner.
+- Outcome stored as encrypted `euint8` (`0..6`), decryptable only by the vault owner.
 
 ### Tweet 4 (Anti-MEV Dark Orders + Selective Auditor Compliance)
 Two more institutional primitives powered by @zama_fhe FHEVM on @BNBCHAIN:
