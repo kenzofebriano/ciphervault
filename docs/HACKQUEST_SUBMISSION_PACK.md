@@ -29,8 +29,8 @@ CipherVault replaces direct agent operator rights with a **Dual-Layer Cryptograp
 - **Live Web App:** `https://ciphervault-fhe.vercel.app`
 - **Interactive 8-Slide Pitch Deck:** `https://ciphervault-fhe.vercel.app/#pitch`
 - **GitHub Repository:** `https://github.com/kenzofebriano/ciphervault`
-- **BSC Testnet `CipherVaultGovernor` (Chain ID 97):** `https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`
-- **Verified Solidity Source (Sourcify):** `https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`
+- **BSC Testnet `CipherVaultGovernor` (Chain ID 97 — v2):** `https://testnet.bscscan.com/address/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e`
+- **Verified Solidity Source (Sourcify):** `https://repo.sourcify.dev/97/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e`
 
 ---
 
@@ -79,7 +79,7 @@ CipherVault ships with an interactive **4-Vector Red-Team Attack Lab** (Prompt-I
 
 Live Demo: https://ciphervault-fhe.vercel.app
 Pitch Deck: https://ciphervault-fhe.vercel.app/#pitch
-Verified Contract (Chain 97): https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53
+Verified Contract (Chain 97): https://repo.sourcify.dev/97/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e
 Repo: https://github.com/kenzofebriano/ciphervault
 Built for @zama_fhe Confidential Onchain Finance on @BNBCHAIN!
 

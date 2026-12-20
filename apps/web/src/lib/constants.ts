@@ -24,7 +24,7 @@ export const DEFAULT_GOVERNOR_ADDRESS = (
   import.meta.env.VITE_GOVERNOR_ADDRESS &&
   EVM_ADDR_REGEX.test(import.meta.env.VITE_GOVERNOR_ADDRESS)
     ? import.meta.env.VITE_GOVERNOR_ADDRESS
-    : "0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53"
+    : "0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e"
 ) as `0x${string}`;
 
 export const DEMO_ADDRESSES = {

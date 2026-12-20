@@ -769,7 +769,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           statusCode = 3; // STATUS_CLAMPED_DAILY_CAP
           transferred = 0;
         } else if (params.amount > cUsdcBalance) {
-          statusCode = 2;
+          statusCode = 6; // STATUS_INSUFFICIENT_BALANCE
           transferred = 0;
         }
 

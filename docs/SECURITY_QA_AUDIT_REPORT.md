@@ -2,6 +2,7 @@
 
 **Audit Date:** December 2026  
 **Target Track:** Zama — Confidential Onchain Finance on BNB Smart Chain Testnet (Chain ID `97`)  
+**Live Hardened v2 Contract (`Chain ID 97`):** [`0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e`](https://testnet.bscscan.com/address/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e) · [Deploy Tx](https://testnet.bscscan.com/tx/0x58d0815830ae50f1c11c3adfb13e0376ae0a76e4c48da3bbbaacfd0672d43384) · [Verified on Sourcify](https://repo.sourcify.dev/97/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e)  
 **Audited Components:**
 - **Smart Contracts (`packages/contracts`):** `CipherVaultGovernor.sol`, `ZamaBscConfig.sol`, `scripts/deploy.ts`, `test/CipherVaultGovernor.test.ts` (`@fhevm/solidity@0.11.1`, `@openzeppelin/confidential-contracts@0.5.3`, `@openzeppelin/contracts@^5.6.1`)
 - **AI Agent & Pre-Trade Security Firewall (`packages/agent`):** `scanner.ts`, `attestation.ts`, `promptGuard.ts`, `intentEngine.ts`, `server.ts`, `config.ts`, `simulator.ts`

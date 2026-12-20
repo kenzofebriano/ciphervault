@@ -12,7 +12,7 @@ Built for the **Zama Confidential Onchain Finance Track on BNB Smart Chain** (Ha
 - **Live Web App:** [https://ciphervault-fhe.vercel.app](https://ciphervault-fhe.vercel.app)
 - **Interactive 8-Slide Pitch Deck:** [https://ciphervault-fhe.vercel.app/#pitch](https://ciphervault-fhe.vercel.app/#pitch)
 - **GitHub Repository:** [https://github.com/kenzofebriano/ciphervault](https://github.com/kenzofebriano/ciphervault)
-- **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97):** [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) · [Verified Source on Sourcify](https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)
+- **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97 — Audit-Hardened v2):** [`0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e`](https://testnet.bscscan.com/address/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e) · [Verified Source on Sourcify](https://repo.sourcify.dev/97/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e)
 - **Adversarial Security, FHEVM & QA Audit Report (`33/33` Tests Passing):** [`docs/SECURITY_QA_AUDIT_REPORT.md`](./docs/SECURITY_QA_AUDIT_REPORT.md)
 
 ---
@@ -113,7 +113,7 @@ In Zama FHEVM, ACL permissions are bound to specific ciphertext handle IDs. When
 
 | Contract | Role | Address (BNB Smart Chain Testnet — Chain ID `97`) |
 | :--- | :--- | :--- |
-| **`CipherVaultGovernor`** | CipherVault FHE Spend Governor, Dark Orders & EIP-712 Firewall | [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) ([Deploy Tx](https://testnet.bscscan.com/tx/0x91f81223287b7ff2e48b11e6640193ea7a343a25082943cad884b1fedafff802) · [Sourcify Verified](https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)) |
+| **`CipherVaultGovernor`** | CipherVault FHE Spend Governor, Dark Orders & EIP-712 Firewall (v2 Audit-Hardened) | [`0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e`](https://testnet.bscscan.com/address/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e) ([Deploy Tx](https://testnet.bscscan.com/tx/0x58d0815830ae50f1c11c3adfb13e0376ae0a76e4c48da3bbbaacfd0672d43384) · [Sourcify Verified](https://repo.sourcify.dev/97/0x7802F0fce2b5AeB6EE80aAa575699DB1040b898e)) |
 | **`cUSDCMock`** | Official Zama ERC-7984 Confidential USDC | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | **`USDCMock`** | Underlying ERC-20 Testnet USDC (6 decimals) | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
 | **`WrappersRegistry`** | Official Zama ERC-7984 Wrapper Registry | [`0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43`](https://testnet.bscscan.com/address/0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43) |

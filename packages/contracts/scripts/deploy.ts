@@ -50,6 +50,7 @@ async function main(): Promise<void> {
     chainId: Number(net.chainId),
     network: network.name,
     cipherVaultGovernor: governorAddress,
+    creationTransactionHash: deployTx ? deployTx.hash : null,
     cUSDCMock: process.env.CUSDC_MOCK_ADDRESS || DEFAULT_CUSDC_MOCK,
     usdcMock: process.env.USDC_MOCK_ADDRESS || DEFAULT_USDC_MOCK,
     abi: artifact.abi,

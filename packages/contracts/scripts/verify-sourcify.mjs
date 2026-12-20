@@ -8,7 +8,7 @@ const contractsRoot = path.resolve(__dirname, "..");
 
 const SOURCIFY_API_BASE = "https://sourcify.dev/server";
 const DEFAULT_CREATION_TX_HASH =
-  "0x91f81223287b7ff2e48b11e6640193ea7a343a25082943cad884b1fedafff802";
+  "0x58d0815830ae50f1c11c3adfb13e0376ae0a76e4c48da3bbbaacfd0672d43384";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,7 +44,9 @@ async function main() {
     compilerVersion: buildInfo.solcLongVersion,
     contractIdentifier: "contracts/CipherVaultGovernor.sol:CipherVaultGovernor",
     creationTransactionHash:
-      process.env.CREATION_TX_HASH || DEFAULT_CREATION_TX_HASH,
+      process.env.CREATION_TX_HASH ||
+      deployment.creationTransactionHash ||
+      DEFAULT_CREATION_TX_HASH,
   };
 
   console.log("======================================================");

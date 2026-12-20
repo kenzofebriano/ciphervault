@@ -178,13 +178,13 @@ export const PitchDeckView: React.FC<PitchDeckViewProps> = ({
                       <div className="pt-3 sm:px-5 sm:pt-0">
                         <div className="text-xs text-zinc-500">FHEVM Contract Suite</div>
                         <div className="mt-1 font-mono text-sm font-medium tabular-nums text-emerald-300/90">
-                          8 / 8 passing
+                          12 / 12 passing
                         </div>
                       </div>
                       <div className="pl-4 pt-3 sm:pl-5 sm:pt-0">
                         <div className="text-xs text-zinc-500">Firewall &amp; Agent Suite</div>
                         <div className="mt-1 font-mono text-sm font-medium tabular-nums text-emerald-300/90">
-                          15 / 15 passing
+                          21 / 21 passing
                         </div>
                       </div>
                     </div>
@@ -350,9 +350,9 @@ export const PitchDeckView: React.FC<PitchDeckViewProps> = ({
                       </div>
                     </div>
 
-                    {/* 6 Encrypted euint8 Status Codes */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                      {([0, 1, 2, 3, 4, 5] as const).map((code) => {
+                    {/* 7 Encrypted euint8 Status Codes */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                      {([0, 1, 2, 3, 4, 5, 6] as const).map((code) => {
                         const meta = STATUS_CODES[code];
                         return (
                           <div
@@ -612,7 +612,7 @@ export const PitchDeckView: React.FC<PitchDeckViewProps> = ({
                       <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-300">
                         <span className="inline-flex items-center gap-1.5">
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300/90" strokeWidth={1.6} />
-                          <span className="font-mono tabular-nums">23/23</span> Automated Tests Passing
+                          <span className="font-mono tabular-nums">33/33</span> Automated Tests Passing
                         </span>
                         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-400">
                           <ShieldAlert className="h-3.5 w-3.5 text-[#DFC496]" strokeWidth={1.6} />
