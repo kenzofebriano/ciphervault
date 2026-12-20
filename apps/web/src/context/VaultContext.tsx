@@ -25,6 +25,7 @@ import {
   AgentConnectionState,
   getAgentHealth,
   RiskAttestationPayload,
+  scanRecipientFirewall,
 } from "../lib/agentApi";
 
 export type AppMode = "sandbox" | "live";
@@ -120,7 +121,7 @@ interface VaultContextValue {
     maxRiskScore: number;
     agentAddress: `0x${string}`;
     firewallSignerAddress: `0x${string}`;
-  }) => Promise<{ maxPerTxHandle: `0x${string}`; dailyCapHandle: `0x${string}`; inputProof: `0x${string}` }>;
+  }) => Promise<{ maxPerTxHandle: `0x${string}`; dailyCapHandle: `0x${string}`; inputProof: `0x${string}` } | null>;
   toggleEmergencyFreeze: () => Promise<void>;
   executeConfidentialPayment: (params: {
     recipient: `0x${string}`;
@@ -134,7 +135,7 @@ interface VaultContextValue {
     triggerPrice: number;
     buyWhenPriceAtOrBelow: boolean;
     durationHours: number;
-  }) => Promise<DarkOrderItem>;
+  }) => Promise<DarkOrderItem | null>;
   executeDarkOrderAtPrice: (orderId: number, currentMarketPrice: number) => Promise<{
     filled: boolean;
     statusCode: SpendStatusCode;
@@ -184,7 +185,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [mode, setMode] = useState<AppMode>("sandbox");
   const [agentConnection, setAgentConnection] = useState<AgentConnectionState>("checking");
 
-  const [governorAddress, setGovernorAddress] = useState<`0x${string}`>(DEFAULT_GOVERNOR_ADDRESS);
+  const [governorAddress, setGovernorAddressRaw] = useState<`0x${string}`>(DEFAULT_GOVERNOR_ADDRESS);
+  const setGovernorAddress = useCallback((addr: `0x${string}`) => {
+    if (isAddress(addr, { strict: false })) {
+      setGovernorAddressRaw(addr);
+    }
+  }, []);
   const [agentAddress, setAgentAddress] = useState<`0x${string}`>(DEMO_ADDRESSES.aiAgent);
   const [firewallSignerAddress, setFirewallSignerAddress] = useState<`0x${string}`>(
     DEMO_ADDRESSES.firewallSigner
@@ -497,12 +503,15 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         let txHash: `0x${string}` | undefined;
         if (canExecuteLiveOnChain && address) {
           const rawAmount = parseUnits(String(amount), CUSDC_DECIMALS);
-          await writeContractAsync({
+          const approveHash = await writeContractAsync({
             address: OFFICIAL_ZAMA_BSC_TESTNET.usdcMock,
             abi: ERC20_USDC_MOCK_ABI,
             functionName: "approve",
             args: [OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock, rawAmount],
           });
+          if (publicClient) {
+            await publicClient.waitForTransactionReceipt({ hash: approveHash });
+          }
           txHash = await writeContractAsync({
             address: OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock,
             abi: ERC7984_CUSDC_ABI,
@@ -536,7 +545,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setBusyAction(null);
       }
     },
-    [canExecuteLiveOnChain, address, writeContractAsync, cUsdcBalance, pushActivity]
+    [canExecuteLiveOnChain, address, publicClient, writeContractAsync, cUsdcBalance, pushActivity]
   );
 
   const grantGovernorOperator = useCallback(async () => {
@@ -636,6 +645,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           dailyCapHandle: encrypted.secondHandle,
           inputProof: encrypted.inputProof,
         };
+      } catch (err) {
+        pushActivity({
+          title: "Policy Update Cancelled / Failed",
+          detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+          tone: "amber",
+        });
+        return null;
       } finally {
         setBusyAction(null);
       }
@@ -666,6 +682,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : "Owner lifted emergency kill-switch; FHE policy enforcement active.",
         tone: nextFrozen ? "crimson" : "emerald",
         txHash,
+      });
+    } catch (err) {
+      pushActivity({
+        title: "Freeze Toggle Cancelled / Failed",
+        detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+        tone: "amber",
       });
     } finally {
       setBusyAction(null);
@@ -789,6 +811,19 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ? `Transferred ${transferred.toFixed(2)} cUSDC confidentially (Status 1 · EXECUTED).`
               : `FHE Governor branchlessly clamped ${params.amount.toFixed(2)} cUSDC -> 0.00 cUSDC (${statusCode} · ${statusMeta.constant}).`,
         };
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message.slice(0, 120) : "Confidential payment cancelled";
+        pushActivity({
+          title: "Confidential Payment Cancelled / Failed",
+          detail: msg,
+          tone: "amber",
+        });
+        return {
+          statusCode: lastStatus,
+          transferred: 0,
+          message: `Transaction cancelled or reverted: ${msg}`,
+        };
       } finally {
         setBusyAction(null);
       }
@@ -870,6 +905,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
 
         return newOrder;
+      } catch (err) {
+        pushActivity({
+          title: "Dark Order Creation Cancelled / Failed",
+          detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+          tone: "amber",
+        });
+        return null;
       } finally {
         setBusyAction(null);
       }
@@ -886,7 +928,39 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return { filled: false, statusCode: 5 as SpendStatusCode };
         }
 
-        await new Promise((r) => setTimeout(r, 450));
+        let txHash: `0x${string}` | undefined;
+        if (canExecuteLiveOnChain) {
+          const fwScan = await scanRecipientFirewall({
+            vaultOwner: activeOwnerAddress,
+            token: OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock,
+            recipient: order.recipient,
+            governorAddress,
+            amountUi: String(order.amount),
+          });
+          if (!fwScan.attestation || fwScan.verdict === "BLOCKED") {
+            pushActivity({
+              title: `Dark Order #${orderId} Blocked by Pre-Trade Firewall`,
+              detail: `Attestation withheld for ${order.recipient.slice(0, 10)}... (RiskScore ${fwScan.riskScore}/100).`,
+              tone: "crimson",
+            });
+            return { filled: false, statusCode: 5 as SpendStatusCode };
+          }
+          txHash = await writeContractAsync({
+            address: governorAddress,
+            abi: CIPHER_VAULT_GOVERNOR_ABI,
+            functionName: "executeDarkOrder",
+            args: [
+              BigInt(orderId),
+              parseUnits(String(currentMarketPrice), CUSDC_DECIMALS),
+              fwScan.attestation.riskScore,
+              fwScan.attestation.expiry,
+              fwScan.attestation.nonce,
+              fwScan.attestation.signature,
+            ],
+          });
+        } else {
+          await new Promise((r) => setTimeout(r, 450));
+        }
         const priceConditionMet = order.buyWhenPriceAtOrBelow
           ? currentMarketPrice <= order.triggerPrice
           : currentMarketPrice >= order.triggerPrice;
@@ -944,14 +1018,34 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ? `FHE.le(marketPrice, encTriggerPrice) = true -> ${order.amount} cUSDC filled (Status 4).`
             : `Encrypted trigger condition not met; branchlessly transferred 0 cUSDC without revealing your trigger price (Status 5).`,
           tone: filled ? "cyan" : "amber",
+          txHash,
         });
 
         return { filled, statusCode };
+      } catch (err) {
+        pushActivity({
+          title: `Dark Order #${orderId} Execution Cancelled / Failed`,
+          detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+          tone: "amber",
+        });
+        return { filled: false, statusCode: 5 as SpendStatusCode };
       } finally {
         setBusyAction(null);
       }
     },
-    [darkOrders, frozen, maxPerTx, spentToday, dailyCap, cUsdcBalance, pushActivity]
+    [
+      darkOrders,
+      canExecuteLiveOnChain,
+      activeOwnerAddress,
+      governorAddress,
+      writeContractAsync,
+      frozen,
+      maxPerTx,
+      spentToday,
+      dailyCap,
+      cUsdcBalance,
+      pushActivity,
+    ]
   );
 
   const cancelDarkOrder = useCallback(
@@ -975,6 +1069,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           title: `Dark Order #${orderId} Cancelled`,
           detail: "Encrypted trigger price was never exposed on-chain.",
           tone: "slate",
+        });
+      } catch (err) {
+        pushActivity({
+          title: `Cancel Dark Order #${orderId} Failed`,
+          detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+          tone: "amber",
         });
       } finally {
         setBusyAction(null);
@@ -1011,6 +1111,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           tone: "cyan",
           txHash,
         });
+      } catch (err) {
+        pushActivity({
+          title: "Auditor Access Grant Cancelled / Failed",
+          detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+          tone: "amber",
+        });
       } finally {
         setBusyAction(null);
       }
@@ -1045,6 +1151,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           detail: `Revoked selective FHE compliance permission for ${auditor.slice(0, 10)}...`,
           tone: "amber",
           txHash,
+        });
+      } catch (err) {
+        pushActivity({
+          title: "Auditor Revocation Cancelled / Failed",
+          detail: err instanceof Error ? err.message.slice(0, 120) : "Transaction cancelled in wallet",
+          tone: "amber",
         });
       } finally {
         setBusyAction(null);

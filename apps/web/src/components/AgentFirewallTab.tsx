@@ -129,7 +129,11 @@ export const AgentFirewallTab: React.FC = () => {
 
       if (res.firewall) {
         setScanResult(res.firewall);
-        setScanTarget(res.firewall.attestation.recipient);
+        const scannedRecipient =
+          res.firewall.attestation?.recipient || res.firewall.recipient || res.intent.recipient;
+        if (scannedRecipient) {
+          setScanTarget(scannedRecipient);
+        }
       }
 
       setMessages((prev) => [
@@ -157,6 +161,7 @@ export const AgentFirewallTab: React.FC = () => {
         buyWhenPriceAtOrBelow: res.intent.buyWhenPriceAtOrBelow ?? true,
         durationHours: 48,
       });
+      if (!order) return;
       setMessages((prev) =>
         prev.map((m) =>
           m.id === entryId
@@ -519,8 +524,8 @@ export const AgentFirewallTab: React.FC = () => {
           )}
         </div>
 
-        {/* Signed EIP-712 RiskAttestation Inspector */}
-        {scanResult && (
+        {/* Signed EIP-712 RiskAttestation Inspector (or Withheld notice for BLOCKED targets) */}
+        {scanResult && scanResult.attestation && (
           <div className="mt-5 rounded-[10px] border border-[#DFC496]/25 bg-[#121110] p-4">
             <div className="mb-2.5 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5F5F7]">
@@ -551,6 +556,25 @@ export const AgentFirewallTab: React.FC = () => {
                 </span>
               </div>
             </div>
+          </div>
+        )}
+
+        {scanResult && !scanResult.attestation && (
+          <div className="mt-5 rounded-[10px] border border-rose-300/30 bg-rose-500/[0.08] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-200">
+                <ShieldAlert className="h-3.5 w-3.5 text-rose-300/90" strokeWidth={1.6} />
+                EIP-712 RiskAttestation Withheld — Target Blocked by Pre-Trade Firewall
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-rose-200/80">
+              Zero cryptographic signature was issued for{" "}
+              <code className="font-mono text-rose-100">
+                {truncateAddress(scanResult.recipient || scanTarget, 10, 6)}
+              </code>{" "}
+              (RiskScore {scanResult.riskScore}/100). Without a valid firewall signature,{" "}
+              <code className="font-mono text-rose-100">CipherVaultGovernor</code> rejects execution on-chain.
+            </p>
           </div>
         )}
       </SpotlightCard>

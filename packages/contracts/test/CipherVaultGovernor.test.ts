@@ -18,12 +18,27 @@ const RISK_ATTESTATION_TYPES = {
   ],
 };
 
+const DARK_ORDER_ATTESTATION_TYPES = {
+  DarkOrderAttestation: [
+    { name: "orderId", type: "uint256" },
+    { name: "vaultOwner", type: "address" },
+    { name: "token", type: "address" },
+    { name: "recipient", type: "address" },
+    { name: "currentMarketPrice", type: "uint64" },
+    { name: "riskScore", type: "uint8" },
+    { name: "expiry", type: "uint48" },
+    { name: "nonce", type: "bytes32" },
+  ],
+};
+
 const STATUS_NONE = 0n;
 const STATUS_EXECUTED = 1n;
 const STATUS_CLAMPED_PER_TX = 2n;
 const STATUS_CLAMPED_DAILY_CAP = 3n;
 const STATUS_DARK_ORDER_FILLED = 4n;
 const STATUS_DARK_ORDER_SKIPPED = 5n;
+const STATUS_INSUFFICIENT_BALANCE = 6n;
+const UINT64_MAX = (1n << 64n) - 1n;
 
 describe("CipherVaultGovernor", function () {
   let owner: HardhatEthersSigner;
@@ -81,10 +96,52 @@ describe("CipherVaultGovernor", function () {
     return { ...attestation, signature };
   }
 
+  async function signDarkOrderAttestation(params: {
+    signer?: HardhatEthersSigner;
+    orderId: bigint | number;
+    vaultOwner?: string;
+    tokenAddr?: string;
+    recipient: string;
+    currentMarketPrice: bigint | number;
+    riskScore?: number;
+    expiry?: number;
+    nonce?: string;
+  }) {
+    const activeSigner = params.signer ?? firewallSigner;
+    const now = await time.latest();
+    const attestation = {
+      orderId: BigInt(params.orderId),
+      vaultOwner: params.vaultOwner ?? owner.address,
+      token: params.tokenAddr ?? tokenAddress,
+      recipient: params.recipient,
+      currentMarketPrice: BigInt(params.currentMarketPrice),
+      riskScore: params.riskScore ?? 12,
+      expiry: params.expiry ?? now + 3600,
+      nonce: params.nonce ?? nextNonce(),
+    };
+
+    const net = await ethers.provider.getNetwork();
+    const domain = {
+      name: "CipherVaultGovernor",
+      version: "1",
+      chainId: Number(net.chainId),
+      verifyingContract: governorAddress,
+    };
+
+    const signature = await activeSigner.signTypedData(
+      domain,
+      DARK_ORDER_ATTESTATION_TYPES,
+      attestation
+    );
+
+    return { ...attestation, signature };
+  }
+
   async function configureDefaultVault(
     maxPerTx = USDC(200),
     dailyCap = USDC(500),
-    maxRiskScore = 35
+    maxRiskScore = 35,
+    targetTokenAddr = tokenAddress
   ) {
     const encPolicy = await fhevm
       .createEncryptedInput(governorAddress, owner.address)
@@ -96,7 +153,7 @@ describe("CipherVaultGovernor", function () {
       await governor
         .connect(owner)
         .configureVault(
-          tokenAddress,
+          targetTokenAddr,
           agent.address,
           firewallSigner.address,
           maxRiskScore,
@@ -117,15 +174,19 @@ describe("CipherVaultGovernor", function () {
       .encrypt();
   }
 
-  async function decryptBalance(user: HardhatEthersSigner): Promise<bigint> {
-    const handle = await token.confidentialBalanceOf(user.address);
+  async function decryptBalance(
+    user: HardhatEthersSigner,
+    targetToken: Contract = token,
+    targetTokenAddr: string = tokenAddress
+  ): Promise<bigint> {
+    const handle = await targetToken.confidentialBalanceOf(user.address);
     if (handle === ethers.ZeroHash) {
       return 0n;
     }
     return fhevm.userDecryptEuint(
       FhevmType.euint64,
       handle,
-      tokenAddress,
+      targetTokenAddr,
       user
     );
   }
@@ -197,6 +258,7 @@ describe("CipherVaultGovernor", function () {
     expect(meta.maxRiskScore).to.equal(35n);
     expect(meta.frozen).to.equal(false);
     expect(meta.txCount).to.equal(0n);
+    expect(meta.lastDayTimestamp % 86400n).to.equal(0n);
 
     const { handles, spentToday, lastStatus, lastAttemptedAmount } =
       await decryptVaultState(owner);
@@ -351,7 +413,7 @@ describe("CipherVaultGovernor", function () {
     expect(afterClamp.lastStatus).to.equal(STATUS_CLAMPED_DAILY_CAP);
     expect(afterClamp.lastAttemptedAmount).to.equal(USDC(180));
 
-    // Advance 24 hours + 1 second -> daily window resets!
+    // Advance 24 hours + 1 second -> UTC day boundary crossed, daily window resets!
     await time.increase(24 * 3600 + 1);
 
     const spend3 = await encryptPaymentAmount(agent, USDC(180));
@@ -757,5 +819,386 @@ describe("CipherVaultGovernor", function () {
       revokedAuditorBlocked = true;
     }
     expect(revokedAuditorBlocked).to.equal(true);
+  });
+
+  // ===========================================================================
+  // Adversarial Audit Regression Tests
+  // ===========================================================================
+
+  it("[HIGH-02] blocks cross-token dark order settlement if vault token is reconfigured", async function () {
+    await configureDefaultVault(USDC(300), USDC(600), 35);
+
+    const now = await time.latest();
+    const encOrder = await fhevm
+      .createEncryptedInput(governorAddress, owner.address)
+      .add64(USDC(100))
+      .add64(590n)
+      .encrypt();
+
+    await (
+      await governor
+        .connect(owner)
+        .createDarkOrder(
+          tokenAddress,
+          merchant.address,
+          encOrder.handles[0],
+          encOrder.handles[1],
+          true,
+          now + 7200,
+          encOrder.inputProof
+        )
+    ).wait();
+
+    // Deploy a second confidential token and switch owner's vault to token2
+    const TokenFactory = await ethers.getContractFactory("MockConfidentialUSDC");
+    const token2 = (await TokenFactory.deploy()) as unknown as Contract;
+    await token2.waitForDeployment();
+    const token2Address = await token2.getAddress();
+
+    await (await token2.mint(owner.address, USDC(1000))).wait();
+    await (
+      await token2
+        .connect(owner)
+        .setOperator(governorAddress, now + 365 * 24 * 3600)
+    ).wait();
+
+    await configureDefaultVault(USDC(300), USDC(600), 35, token2Address);
+
+    const att = await signRiskAttestation({
+      tokenAddr: tokenAddress,
+      recipient: merchant.address,
+    });
+
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrder(
+          1,
+          580,
+          att.riskScore,
+          att.expiry,
+          att.nonce,
+          att.signature
+        )
+    )
+      .to.be.revertedWithCustomError(governor, "TokenMismatch")
+      .withArgs(token2Address, tokenAddress);
+  });
+
+  it("[HIGH-01 & MED-02] rejects degenerate market prices and enforces signed price attestations + oracle bounds", async function () {
+    const expectedDarkTypehash = ethers.keccak256(
+      ethers.toUtf8Bytes(
+        "DarkOrderAttestation(uint256 orderId,address vaultOwner,address token,address recipient,uint64 currentMarketPrice,uint8 riskScore,uint48 expiry,bytes32 nonce)"
+      )
+    );
+    expect(await governor.DARK_ORDER_ATTESTATION_TYPEHASH()).to.equal(
+      expectedDarkTypehash
+    );
+
+    await configureDefaultVault(USDC(300), USDC(600), 35);
+
+    const now = await time.latest();
+    // 6-decimal trigger price: $590.000000 = 590_000_000
+    const encOrder = await fhevm
+      .createEncryptedInput(governorAddress, owner.address)
+      .add64(USDC(150))
+      .add64(590_000_000n)
+      .encrypt();
+
+    await (
+      await governor
+        .connect(owner)
+        .createDarkOrder(
+          tokenAddress,
+          merchant.address,
+          encOrder.handles[0],
+          encOrder.handles[1],
+          true,
+          now + 7200,
+          encOrder.inputProof
+        )
+    ).wait();
+
+    // 1. Reject currentMarketPrice == 0 and UINT64_MAX
+    const attZero = await signRiskAttestation({ recipient: merchant.address });
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrder(
+          1,
+          0,
+          attZero.riskScore,
+          attZero.expiry,
+          attZero.nonce,
+          attZero.signature
+        )
+    ).to.be.revertedWithCustomError(governor, "InvalidMarketPrice");
+
+    const attMax = await signRiskAttestation({ recipient: merchant.address });
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrder(
+          1,
+          UINT64_MAX,
+          attMax.riskScore,
+          attMax.expiry,
+          attMax.nonce,
+          attMax.signature
+        )
+    ).to.be.revertedWithCustomError(governor, "InvalidMarketPrice");
+
+    // 2. Require firewallSigner-signed dark order price
+    await (
+      await governor.connect(owner).setRequireSignedDarkOrderPrice(true)
+    ).wait();
+
+    const attUnbound = await signRiskAttestation({
+      recipient: merchant.address,
+    });
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrder(
+          1,
+          585_000_000,
+          attUnbound.riskScore,
+          attUnbound.expiry,
+          attUnbound.nonce,
+          attUnbound.signature
+        )
+    ).to.be.revertedWithCustomError(governor, "SignedDarkOrderPriceRequired");
+
+    // Tampered price fails signature verification
+    const signedPriceAtt = await signDarkOrderAttestation({
+      orderId: 1,
+      recipient: merchant.address,
+      currentMarketPrice: 585_000_000n,
+    });
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrderWithPriceAttestation(
+          1,
+          580_000_000,
+          signedPriceAtt.riskScore,
+          signedPriceAtt.expiry,
+          signedPriceAtt.nonce,
+          signedPriceAtt.signature
+        )
+    ).to.be.revertedWithCustomError(governor, "InvalidFirewallSignature");
+
+    // 3. Configure Chainlink/Binance AggregatorV3 oracle (8 decimals: $585.00 = 585_00000000)
+    const OracleFactory = await ethers.getContractFactory("MockV3Aggregator");
+    const oracle = (await OracleFactory.deploy(
+      8,
+      585_00000000n
+    )) as unknown as Contract;
+    await oracle.waitForDeployment();
+    const oracleAddress = await oracle.getAddress();
+
+    // 300s staleness window, 100 bps (1%) max deviation
+    await (
+      await governor
+        .connect(owner)
+        .configurePriceOracle(oracleAddress, 300, 100)
+    ).wait();
+
+    // Price deviating >1% from oracle ($550 vs $585) reverts with OraclePriceDeviation
+    const deviatedPriceAtt = await signDarkOrderAttestation({
+      orderId: 1,
+      recipient: merchant.address,
+      currentMarketPrice: 550_000_000n,
+    });
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrderWithPriceAttestation(
+          1,
+          550_000_000,
+          deviatedPriceAtt.riskScore,
+          deviatedPriceAtt.expiry,
+          deviatedPriceAtt.nonce,
+          deviatedPriceAtt.signature
+        )
+    ).to.be.revertedWithCustomError(governor, "OraclePriceDeviation");
+
+    // Stale oracle (>300s) reverts with StaleOraclePrice
+    await time.increase(305);
+    const stalePriceAtt = await signDarkOrderAttestation({
+      orderId: 1,
+      recipient: merchant.address,
+      currentMarketPrice: 585_000_000n,
+    });
+    await expect(
+      governor
+        .connect(agent)
+        .executeDarkOrderWithPriceAttestation(
+          1,
+          585_000_000,
+          stalePriceAtt.riskScore,
+          stalePriceAtt.expiry,
+          stalePriceAtt.nonce,
+          stalePriceAtt.signature
+        )
+    ).to.be.revertedWithCustomError(governor, "StaleOraclePrice");
+
+    // Fresh oracle + valid signed DarkOrderAttestation settles order cleanly
+    await (await oracle.updateAnswer(585_00000000n)).wait();
+    const validSignedPriceAtt = await signDarkOrderAttestation({
+      orderId: 1,
+      recipient: merchant.address,
+      currentMarketPrice: 585_000_000n,
+    });
+    await (
+      await governor
+        .connect(agent)
+        .executeDarkOrderWithPriceAttestation(
+          1,
+          585_000_000,
+          validSignedPriceAtt.riskScore,
+          validSignedPriceAtt.expiry,
+          validSignedPriceAtt.nonce,
+          validSignedPriceAtt.signature
+        )
+    ).wait();
+
+    expect(await decryptBalance(merchant)).to.equal(USDC(150));
+    const filledState = await decryptVaultState(owner);
+    expect(filledState.lastStatus).to.equal(STATUS_DARK_ORDER_FILLED);
+  });
+
+  it("[MED-01] records encrypted STATUS_INSUFFICIENT_BALANCE (6) when ERC-7984 silently transfers 0", async function () {
+    const TokenFactory = await ethers.getContractFactory("MockConfidentialUSDC");
+    const lowBalToken = (await TokenFactory.deploy()) as unknown as Contract;
+    await lowBalToken.waitForDeployment();
+    const lowBalTokenAddr = await lowBalToken.getAddress();
+
+    // Mint only 40 cUSDC to vaultOwner while configuring caps at 200 / 500 cUSDC
+    await (await lowBalToken.mint(owner.address, USDC(40))).wait();
+    const operatorUntil = (await time.latest()) + 365 * 24 * 3600;
+    await (
+      await lowBalToken
+        .connect(owner)
+        .setOperator(governorAddress, operatorUntil)
+    ).wait();
+
+    await configureDefaultVault(USDC(200), USDC(500), 35, lowBalTokenAddr);
+
+    // Request 150 cUSDC (approved by policy 150 <= 200, but exceeds actual 40 cUSDC balance)
+    const encSpend = await encryptPaymentAmount(agent, USDC(150));
+    const att = await signRiskAttestation({
+      tokenAddr: lowBalTokenAddr,
+      recipient: merchant.address,
+      riskScore: 10,
+    });
+
+    await (
+      await governor
+        .connect(agent)
+        .executeConfidentialPayment(
+          owner.address,
+          merchant.address,
+          encSpend.handles[0],
+          encSpend.inputProof,
+          att.riskScore,
+          att.expiry,
+          att.nonce,
+          att.signature
+        )
+    ).wait();
+
+    expect(
+      await decryptBalance(merchant, lowBalToken, lowBalTokenAddr)
+    ).to.equal(0n);
+    expect(await decryptBalance(owner, lowBalToken, lowBalTokenAddr)).to.equal(
+      USDC(40)
+    );
+
+    const state = await decryptVaultState(owner);
+    expect(state.spentToday).to.equal(0n);
+    expect(state.lastAttemptedAmount).to.equal(USDC(150));
+    expect(state.lastStatus).to.equal(STATUS_INSUFFICIENT_BALANCE);
+  });
+
+  it("[MED-03 & LOW-01] evicts revoked auditors via swap-and-pop (>16 rotations) and prunes expired auditors", async function () {
+    await configureDefaultVault(USDC(200), USDC(500), 35);
+
+    const enc = await encryptPaymentAmount(agent, USDC(50));
+    const att = await signRiskAttestation({ recipient: merchant.address });
+    await (
+      await governor
+        .connect(agent)
+        .executeConfidentialPayment(
+          owner.address,
+          merchant.address,
+          enc.handles[0],
+          enc.inputProof,
+          att.riskScore,
+          att.expiry,
+          att.nonce,
+          att.signature
+        )
+    ).wait();
+
+    // Revoking an untracked auditor reverts with AuditorNotActive
+    await expect(
+      governor.connect(owner).revokeAuditorAccess(outsider.address)
+    ).to.be.revertedWithCustomError(governor, "AuditorNotActive");
+
+    // Grant and revoke 18 distinct auditors sequentially (> MAX_AUDITORS_PER_VAULT = 16)
+    const baseNow = await time.latest();
+    for (let i = 0; i < 18; i++) {
+      const tempAuditor = ethers.Wallet.createRandom().address;
+      await (
+        await governor
+          .connect(owner)
+          .grantAuditorAccess(tempAuditor, baseNow + 3600 + i * 10)
+      ).wait();
+      await (
+        await governor.connect(owner).revokeAuditorAccess(tempAuditor)
+      ).wait();
+    }
+
+    // Grant auditor with short 120s TTL and verify pruning lifecycle
+    const shortUntil = (await time.latest()) + 120;
+    await (
+      await governor
+        .connect(owner)
+        .grantAuditorAccess(auditor.address, shortUntil)
+    ).wait();
+
+    const preExpiryView = await decryptVaultState(auditor);
+    expect(preExpiryView.spentToday).to.equal(USDC(50));
+
+    // Pruning before TTL expiry reverts with AuditorStillActive
+    await expect(
+      governor
+        .connect(outsider)
+        .pruneExpiredAuditor(owner.address, auditor.address)
+    ).to.be.revertedWithCustomError(governor, "AuditorStillActive");
+
+    // Advance past TTL and prune permissionlessly
+    await time.increase(125);
+    expect(await governor.isAuditorValid(owner.address, auditor.address)).to.equal(
+      false
+    );
+
+    await expect(
+      governor
+        .connect(outsider)
+        .pruneExpiredAuditor(owner.address, auditor.address)
+    )
+      .to.emit(governor, "AuditorAccessRevoked")
+      .withArgs(owner.address, auditor.address);
+
+    // Rotated ciphertext handles immediately block expired auditor decryption
+    let expiredAuditorBlocked = false;
+    try {
+      await decryptVaultState(auditor);
+    } catch {
+      expiredAuditorBlocked = true;
+    }
+    expect(expiredAuditorBlocked).to.equal(true);
   });
 });

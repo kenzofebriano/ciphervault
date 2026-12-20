@@ -13,6 +13,7 @@ Built for the **Zama Confidential Onchain Finance Track on BNB Smart Chain** (Ha
 - **Interactive 8-Slide Pitch Deck:** [https://ciphervault-fhe.vercel.app/#pitch](https://ciphervault-fhe.vercel.app/#pitch)
 - **GitHub Repository:** [https://github.com/kenzofebriano/ciphervault](https://github.com/kenzofebriano/ciphervault)
 - **Live BSC Testnet `CipherVaultGovernor` (Chain ID 97):** [`0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53`](https://testnet.bscscan.com/address/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53) · [Verified Source on Sourcify](https://repo.sourcify.dev/97/0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53)
+- **Adversarial Security, FHEVM & QA Audit Report (`33/33` Tests Passing):** [`docs/SECURITY_QA_AUDIT_REPORT.md`](./docs/SECURITY_QA_AUDIT_REPORT.md)
 
 ---
 
@@ -139,6 +140,7 @@ ciphervault/
 │   └── web/         # React + Vite + Tailwind + Wagmi dashboard (Split-Screen Cipher View + 4 interactive tabs)
 ├── docs/
 │   ├── INTERFACE_SPEC.md            # Single source of truth for addresses, EIP-712 types, status codes & REST API
+│   ├── SECURITY_QA_AUDIT_REPORT.md  # Adversarial FHEVM, Smart Contract & AppSec QA Audit Report (33/33 tests)
 │   └── HACKQUEST_SUBMISSION_PACK.md # Ready-to-submit HackQuest form answers, X launch thread & 3-min pitch script
 ├── LICENSE          # MIT License
 └── README.md

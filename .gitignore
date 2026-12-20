@@ -5,9 +5,12 @@ cache/
 artifacts/
 typechain-types/
 coverage/
+demo/
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
 *.log
 .DS_Store
 Thumbs.db

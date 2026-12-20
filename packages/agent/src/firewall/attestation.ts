@@ -6,7 +6,7 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { config, normalizeAddress } from "../config.js";
+import { config, isZeroAddress, normalizeAddress } from "../config.js";
 
 /**
  * Exact EIP-712 RiskAttestation typed data definition.
@@ -25,6 +25,9 @@ export const RISK_ATTESTATION_TYPES = {
 
 export const EIP712_DOMAIN_NAME = "CipherVaultGovernor" as const;
 export const EIP712_DOMAIN_VERSION = "1" as const;
+
+const MAX_UINT48 = 0xffffffffffff; // 2^48 - 1
+const BYTES32_HEX_RE = /^0x[0-9a-fA-F]{64}$/;
 
 export interface RiskAttestationMessage {
   vaultOwner: Address;
@@ -55,11 +58,21 @@ export function buildRiskAttestationDomain(
   verifyingContract: Address,
   chainId: number = config.chainId
 ) {
+  const normalizedVerifyingContract = normalizeAddress(verifyingContract);
+  if (isZeroAddress(normalizedVerifyingContract)) {
+    throw new Error(
+      "Invalid verifyingContract: zero address is not allowed for EIP-712 RiskAttestation"
+    );
+  }
+  if (!Number.isSafeInteger(chainId) || chainId <= 0) {
+    throw new Error(`Invalid EIP-712 chainId: ${String(chainId)}`);
+  }
+
   return {
     name: EIP712_DOMAIN_NAME,
     version: EIP712_DOMAIN_VERSION,
     chainId,
-    verifyingContract: normalizeAddress(verifyingContract),
+    verifyingContract: normalizedVerifyingContract,
   } as const;
 }
 
@@ -70,11 +83,39 @@ export function generateAttestationNonce(): Hex {
 export async function signRiskAttestation(
   params: SignRiskAttestationParams
 ): Promise<SignedRiskAttestation> {
-  const riskScore = Math.max(0, Math.min(100, Math.round(params.riskScore)));
-  const expiry =
-    params.expiry ??
-    Math.floor(Date.now() / 1000) + config.attestationTtlSeconds;
+  if (!Number.isFinite(params.riskScore)) {
+    throw new Error(
+      `Invalid riskScore: expected finite number, received ${String(params.riskScore)}`
+    );
+  }
+  if (params.riskScore < 0 || params.riskScore > 100) {
+    throw new Error(
+      `Invalid riskScore: must be within 0..100, received ${params.riskScore}`
+    );
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const expiry = params.expiry ?? nowSeconds + config.attestationTtlSeconds;
+  if (
+    !Number.isSafeInteger(expiry) ||
+    expiry <= nowSeconds ||
+    expiry > MAX_UINT48
+  ) {
+    throw new Error(
+      `Invalid expiry: must be a future uint48 unix timestamp, received ${String(expiry)}`
+    );
+  }
+
   const nonce = params.nonce ?? generateAttestationNonce();
+  if (typeof nonce !== "string" || !BYTES32_HEX_RE.test(nonce)) {
+    throw new Error(
+      `Invalid nonce: must be a 32-byte 0x-prefixed hex string`
+    );
+  }
+
+  const riskScore = Math.round(params.riskScore);
+  const chainId = params.chainId ?? config.chainId;
+  const domain = buildRiskAttestationDomain(params.verifyingContract, chainId);
 
   const message: RiskAttestationMessage = {
     vaultOwner: normalizeAddress(params.vaultOwner),
@@ -84,11 +125,6 @@ export async function signRiskAttestation(
     expiry,
     nonce,
   };
-
-  const domain = buildRiskAttestationDomain(
-    params.verifyingContract,
-    params.chainId ?? config.chainId
-  );
 
   const account = privateKeyToAccount(
     params.privateKey ?? config.firewallSignerPrivateKey

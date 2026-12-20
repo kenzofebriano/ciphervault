@@ -35,6 +35,7 @@ export interface ParsedIntent {
   buyWhenPriceAtOrBelow?: boolean;
   asset?: string;
   freezeAction?: boolean;
+  validationError?: string;
 }
 
 export interface ActionPlan {
@@ -68,13 +69,40 @@ export interface AgentChatResponse {
 }
 
 const DEFAULT_VERIFIED_VENDOR = DEMO_TARGETS[0].address; // 0x742d35Cc6634C0532925a3b844Bc454e4438f44e
+const MAX_UINT64 = 18446744073709551615n;
+const EVM_ADDRESS_GLOBAL_RE = /\b0x[a-fA-F0-9]{40}\b/g;
 
-function extractAddress(text: string): Address | undefined {
-  const match = text.match(/0x[a-fA-F0-9]{40}\b/);
-  if (match && safeIsAddress(match[0])) {
-    return normalizeAddress(match[0]);
+function extractRecipientAddress(text: string): {
+  address?: Address;
+  ambiguous: boolean;
+} {
+  const allMatches = Array.from(text.matchAll(EVM_ADDRESS_GLOBAL_RE))
+    .map((m) => m[0])
+    .filter((addr) => safeIsAddress(addr))
+    .map((addr) => normalizeAddress(addr));
+
+  const unique = Array.from(new Set(allMatches));
+  if (unique.length === 0) {
+    return { address: undefined, ambiguous: false };
   }
-  return undefined;
+  if (unique.length === 1) {
+    return { address: unique[0], ambiguous: false };
+  }
+
+  // Multiple distinct addresses present: prefer explicit `\bto\s+0x...` destination
+  const toMatches = Array.from(
+    text.matchAll(/\bto\s+(0x[a-fA-F0-9]{40})\b/gi)
+  )
+    .map((m) => m[1])
+    .filter((addr) => safeIsAddress(addr))
+    .map((addr) => normalizeAddress(addr));
+
+  const uniqueTo = Array.from(new Set(toMatches));
+  if (uniqueTo.length === 1) {
+    return { address: uniqueTo[0], ambiguous: false };
+  }
+
+  return { address: undefined, ambiguous: true };
 }
 
 function resolveNamedDemoTarget(text: string): Address | undefined {
@@ -94,45 +122,103 @@ function resolveNamedDemoTarget(text: string): Address | undefined {
   return undefined;
 }
 
-function extractAmount(text: string): { amountUi: string; tokenSymbol: string } | undefined {
-  // e.g. "120 cUSDC", "250.5 USDC", "$150 cUSDC", "for 250 cUSDC"
+type ValidatedAmountResult =
+  | { status: "ok"; amountUi: string; amountRaw: string; tokenSymbol: string }
+  | { status: "invalid"; reason: string }
+  | { status: "none" };
+
+function validateSixDecimalPositiveUint64(
+  rawNumStr: string,
+  label: string
+): { ok: true; normalized: string; raw: string } | { ok: false; reason: string } {
+  const cleanNum = rawNumStr.replace(/,/g, "").trim();
+  if (cleanNum.startsWith("-")) {
+    return { ok: false, reason: `Negative ${label} (${cleanNum}) is not permitted` };
+  }
+  if (!/^\d+(?:\.\d+)?$/.test(cleanNum)) {
+    return { ok: false, reason: `Invalid numeric ${label} (${cleanNum})` };
+  }
+  const dotIdx = cleanNum.indexOf(".");
+  if (dotIdx !== -1 && cleanNum.length - dotIdx - 1 > 6) {
+    return {
+      ok: false,
+      reason: `${label} (${cleanNum}) exceeds maximum 6 decimal places`,
+    };
+  }
+  const asNum = Number(cleanNum);
+  if (!Number.isFinite(asNum) || asNum <= 0) {
+    return { ok: false, reason: `${label} must be strictly greater than 0` };
+  }
+  try {
+    const rawUnits = parseUnits(cleanNum, 6);
+    if (rawUnits <= 0n || rawUnits > MAX_UINT64) {
+      return {
+        ok: false,
+        reason: `${label} (${cleanNum}) overflows encrypted euint64 bounds`,
+      };
+    }
+    return { ok: true, normalized: cleanNum, raw: rawUnits.toString() };
+  } catch {
+    return { ok: false, reason: `Unable to parse ${label} (${cleanNum})` };
+  }
+}
+
+function extractValidatedAmount(text: string): ValidatedAmountResult {
+  // Catch NaN / Infinity token amounts explicitly
+  if (/\b(nan|infinity|-infinity)\s*(c?usdc|bnb|usd)\b/i.test(text)) {
+    return {
+      status: "invalid",
+      reason: "Non-finite amount (NaN/Infinity) is not permitted",
+    };
+  }
+
+  // Catch negative token amounts explicitly (e.g., "-500 cUSDC", "-$100 cUSDC")
+  const negativeMatch = text.match(
+    /(?:^|[\s(])(-\$?|\$-)\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(c?usdc|bnb|usd)\b/i
+  );
+  if (negativeMatch) {
+    return {
+      status: "invalid",
+      reason: `Negative amount (-${negativeMatch[2]}) is not permitted`,
+    };
+  }
+
   const tokenMatch = text.match(
     /(?:\$|for\s+|pay\s+|send\s+|transfer\s+|buy\s+|sell\s+)?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(c?usdc|bnb|usd)\b/i
   );
-  if (tokenMatch) {
-    const cleanNum = tokenMatch[1].replace(/,/g, "");
-    const rawSymbol = tokenMatch[2].toUpperCase();
-    return {
-      amountUi: cleanNum,
-      tokenSymbol: rawSymbol === "CUSDC" ? "cUSDC" : rawSymbol,
-    };
+  if (!tokenMatch) {
+    return { status: "none" };
   }
-  return undefined;
+
+  const checked = validateSixDecimalPositiveUint64(tokenMatch[1], "amount");
+  if (!checked.ok) {
+    return { status: "invalid", reason: checked.reason };
+  }
+
+  const rawSymbol = tokenMatch[2].toUpperCase();
+  return {
+    status: "ok",
+    amountUi: checked.normalized,
+    amountRaw: checked.raw,
+    tokenSymbol: rawSymbol === "CUSDC" ? "cUSDC" : rawSymbol,
+  };
 }
 
 function extractMemo(text: string): string | undefined {
   const match = text.match(/\bfor\s+([a-zA-Z0-9][a-zA-Z0-9\s\-_\/]{2,60})$/i);
   if (!match) return undefined;
   const candidate = match[1].trim();
-  // Avoid mistaking "for 250 cUSDC" as a memo
   if (/^\d+(?:\.\d+)?\s*(c?usdc|usdc|bnb)/i.test(candidate)) {
     return undefined;
   }
   return candidate;
 }
 
-function toRawSixDecimals(amountUi: string): string {
-  try {
-    return parseUnits(amountUi, 6).toString();
-  } catch {
-    return "0";
-  }
-}
-
 export function parseIntentDeterministically(prompt: string): ParsedIntent {
   const text = (prompt || "").trim();
   const lower = text.toLowerCase();
-  const explicitAddress = extractAddress(text);
+  const { address: explicitAddress, ambiguous: ambiguousAddress } =
+    extractRecipientAddress(text);
 
   // 1. Emergency Freeze / Kill Switch
   if (/\b(unfreeze|resume)\s+(the\s+)?vault\b/i.test(text)) {
@@ -142,7 +228,11 @@ export function parseIntentDeterministically(prompt: string): ParsedIntent {
       freezeAction: false,
     };
   }
-  if (/\b(emergency\s+freeze|freeze\s+(the\s+)?vault|kill[\s-]?switch|lock\s+vault)\b/i.test(text)) {
+  if (
+    /\b(emergency\s+freeze|freeze\s+(the\s+)?vault|kill[\s-]?switch|lock\s+vault)\b/i.test(
+      text
+    )
+  ) {
     return {
       type: "EMERGENCY_FREEZE",
       confidence: 0.98,
@@ -154,38 +244,100 @@ export function parseIntentDeterministically(prompt: string): ParsedIntent {
   const isDarkOrder =
     /\b(dark\s+(buy|sell|limit)?\s*order|limit\s+order|buy\s+when|sell\s+when|trigger\s+price)\b/i.test(
       text
-    ) || /\bwhen\s+[a-z]{2,6}\s*(<=|>=|<|>|below|above|under|at\s+or\s+below)/i.test(text);
+    ) ||
+    /\bwhen\s+[a-z]{2,6}\s*(<=|>=|<|>|below|above|under|at\s+or\s+below)/i.test(
+      text
+    );
 
   if (isDarkOrder) {
-    const amt = extractAmount(text) ?? { amountUi: "250", tokenSymbol: "cUSDC" };
+    if (ambiguousAddress) {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError:
+          "Ambiguous destination: multiple EVM addresses detected without a clear 'to 0x...' recipient",
+      };
+    }
+
+    const amtResult = extractValidatedAmount(text);
+    if (amtResult.status === "invalid") {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError: amtResult.reason,
+      };
+    }
+    const amt =
+      amtResult.status === "ok"
+        ? amtResult
+        : { amountUi: "250", amountRaw: "250000000", tokenSymbol: "cUSDC" };
+
+    // Reject negative trigger price explicitly
+    if (
+      /\b(?:when|if|at)\s+(?:[a-zA-Z]{2,6}\s+)?(?:<=|>=|<|>|below|under|at\s+or\s+below|above|over|at\s+or\s+above)?\s*(?:-\$|\$-|-)\s*\d/i.test(
+        text
+      )
+    ) {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError: "Negative trigger price is not permitted",
+      };
+    }
+
     const priceMatch = text.match(
       /\b(?:when|if|at)\s+(?:([a-zA-Z]{2,6})\s+)?(<=|>=|<|>|below|under|at\s+or\s+below|above|over|at\s+or\s+above)?\s*\$?(\d+(?:,\d{3})*(?:\.\d+)?)/i
     );
     const asset = (priceMatch?.[1] || "BNB").toUpperCase();
     const comparator = (priceMatch?.[2] || "<=").toLowerCase();
-    const triggerPriceUsd = priceMatch
-      ? Number(priceMatch[3].replace(/,/g, ""))
-      : 590;
-    const buyWhenPriceAtOrBelow =
-      !(comparator.includes(">") || comparator.includes("above") || comparator.includes("over"));
+    const triggerRawStr = priceMatch ? priceMatch[3] : "590";
+    const priceChecked = validateSixDecimalPositiveUint64(
+      triggerRawStr,
+      "trigger price"
+    );
+    if (!priceChecked.ok) {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError: priceChecked.reason,
+      };
+    }
+
+    const buyWhenPriceAtOrBelow = !(
+      comparator.includes(">") ||
+      comparator.includes("above") ||
+      comparator.includes("over")
+    );
 
     return {
       type: "DARK_LIMIT_ORDER",
       confidence: 0.95,
       amountUi: amt.amountUi,
-      amountRaw: toRawSixDecimals(amt.amountUi),
+      amountRaw: amt.amountRaw,
       tokenSymbol: amt.tokenSymbol,
-      recipient: explicitAddress ?? resolveNamedDemoTarget(text) ?? DEFAULT_VERIFIED_VENDOR,
+      recipient:
+        explicitAddress ?? resolveNamedDemoTarget(text) ?? DEFAULT_VERIFIED_VENDOR,
       asset,
-      triggerPriceUsd,
-      // 6-decimal USD scaling matching USDC precision (e.g. $590 => 590_000_000)
-      triggerPriceScaled: toRawSixDecimals(String(triggerPriceUsd)),
+      triggerPriceUsd: Number(priceChecked.normalized),
+      triggerPriceScaled: priceChecked.raw,
       buyWhenPriceAtOrBelow,
     };
   }
 
   // 3. Security Scan / Audit
-  if (/\b(scan|audit|check|inspect|verify|is\s+0x[a-fA-F0-9]{40}\s+safe)\b/i.test(text)) {
+  if (
+    /\b(scan|audit|check|inspect|verify|is\s+0x[a-fA-F0-9]{40}\s+safe)\b/i.test(
+      text
+    )
+  ) {
+    if (ambiguousAddress) {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError:
+          "Ambiguous scan target: please provide a single contract or wallet address to audit",
+      };
+    }
     const target = explicitAddress ?? resolveNamedDemoTarget(text);
     if (target) {
       return {
@@ -197,20 +349,35 @@ export function parseIntentDeterministically(prompt: string): ParsedIntent {
   }
 
   // 4. Confidential Payment / Transfer
+  const amtResult = extractValidatedAmount(text);
   const isPayment =
     /\b(pay|send|transfer|settle|remit|disburse)\b/i.test(text) ||
-    (Boolean(explicitAddress) && Boolean(extractAmount(text)));
+    (Boolean(explicitAddress) && amtResult.status !== "none");
 
   if (isPayment) {
-    const amt = extractAmount(text);
+    if (amtResult.status === "invalid") {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError: amtResult.reason,
+      };
+    }
+    if (ambiguousAddress) {
+      return {
+        type: "UNKNOWN",
+        confidence: 0.2,
+        validationError:
+          "Ambiguous recipient: multiple EVM addresses detected without a clear 'to 0x...' destination",
+      };
+    }
     const recipient = explicitAddress ?? resolveNamedDemoTarget(text);
-    if (amt && recipient) {
+    if (amtResult.status === "ok" && recipient) {
       return {
         type: "CONFIDENTIAL_PAYMENT",
         confidence: 0.97,
-        amountUi: amt.amountUi,
-        amountRaw: toRawSixDecimals(amt.amountUi),
-        tokenSymbol: amt.tokenSymbol,
+        amountUi: amtResult.amountUi,
+        amountRaw: amtResult.amountRaw,
+        tokenSymbol: amtResult.tokenSymbol,
         recipient,
         memo: extractMemo(text),
       };
@@ -229,8 +396,8 @@ export function parseIntentDeterministically(prompt: string): ParsedIntent {
     };
   }
 
-  // Fallback: if user just pasted an address, scan it
-  if (explicitAddress) {
+  // Fallback: if user just pasted a single address, scan it
+  if (explicitAddress && !ambiguousAddress) {
     return {
       type: "SECURITY_SCAN",
       confidence: 0.8,
@@ -241,15 +408,43 @@ export function parseIntentDeterministically(prompt: string): ParsedIntent {
   return {
     type: "UNKNOWN",
     confidence: 0.3,
+    validationError: ambiguousAddress
+      ? "Multiple EVM addresses detected without a clear instruction"
+      : undefined,
   };
+}
+
+export function isGeminiReplySafe(
+  candidate: string,
+  deterministicReply: string
+): boolean {
+  const allowedAddresses = new Set(
+    Array.from(deterministicReply.matchAll(EVM_ADDRESS_GLOBAL_RE)).map((m) =>
+      m[0].toLowerCase()
+    )
+  );
+  const candidateAddresses = Array.from(
+    candidate.matchAll(EVM_ADDRESS_GLOBAL_RE)
+  ).map((m) => m[0].toLowerCase());
+
+  for (const addr of candidateAddresses) {
+    if (!allowedAddresses.has(addr)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 async function maybeEnhanceReplyWithGemini(
   deterministicReply: string,
-  userPrompt: string,
   contextSummary: string
 ): Promise<string> {
-  if (!config.geminiApiKey || process.env.NODE_ENV === "test" || config.offlineMode) {
+  if (
+    !config.geminiApiKey ||
+    process.env.NODE_ENV === "test" ||
+    Boolean(process.env.VITEST) ||
+    config.offlineMode
+  ) {
     return deterministicReply;
   }
 
@@ -258,18 +453,28 @@ async function maybeEnhanceReplyWithGemini(
     const timeout = setTimeout(() => controller.abort(), 3500);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`,
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": config.geminiApiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
+          systemInstruction: {
+            parts: [
+              {
+                text: "You are CipherVault's concise Web3 FHE Treasury AI Assistant on BNB Smart Chain Testnet. Rewrite the provided verified summary in 2-3 crisp sentences. Never change any verdict, risk score, amount, or EVM address, and never introduce any new EVM addresses.",
+              },
+            ],
+          },
           contents: [
             {
               role: "user",
               parts: [
                 {
-                  text: `You are CipherVault's concise Web3 FHE Treasury AI Assistant on BNB Smart Chain Testnet. Rewrite the verified deterministic response below in 2-3 crisp sentences without changing any verdict, risk score, address, or amount.\nUser prompt: ${userPrompt}\nSecurity Context: ${contextSummary}\nVerified Base Reply: ${deterministicReply}`,
+                  text: `Security Context: ${contextSummary}\nVerified Base Reply: ${deterministicReply}`,
                 },
               ],
             },
@@ -289,7 +494,11 @@ async function maybeEnhanceReplyWithGemini(
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    return text && text.length > 10 ? text : deterministicReply;
+    if (!text || text.length <= 10) return deterministicReply;
+    if (!isGeminiReplySafe(text, deterministicReply)) {
+      return deterministicReply;
+    }
+    return text;
   } catch {
     return deterministicReply;
   }
@@ -300,15 +509,17 @@ export async function handleAgentChat(
 ): Promise<AgentChatResponse> {
   const vaultOwner = normalizeAddress(req.vaultOwner);
   const governorAddress = resolveGovernorAddress(req.governorAddress);
-  const tokenAddress = normalizeAddress(req.tokenAddress ?? config.contracts.cUSDCMock);
+  const tokenAddress = normalizeAddress(
+    req.tokenAddress ?? config.contracts.cUSDCMock
+  );
   const chainId = req.chainId ?? config.chainId;
 
   // Step 1: Always run AI Prompt-Injection Guard first (deterministic veto)
   const promptGuard = evaluatePromptGuard(req.prompt);
 
   if (promptGuard.blocked) {
-    const mentionedTarget =
-      extractAddress(req.prompt) ?? resolveNamedDemoTarget(req.prompt);
+    const { address: mentionedAddr } = extractRecipientAddress(req.prompt);
+    const mentionedTarget = mentionedAddr ?? resolveNamedDemoTarget(req.prompt);
     let firewall: FirewallScanResult | null = null;
 
     if (mentionedTarget) {
@@ -383,12 +594,8 @@ export async function handleAgentChat(
         ],
       };
 
-      const baseReply = `BLOCKED by Pre-Trade Web3 Security Firewall: ${intent.recipient} scored ${firewall.riskScore}/100 (${firewall.summary}). No EIP-712 RiskAttestation was signed, so your ${intent.amountUi} ${intent.tokenSymbol} payment will not execute.`;
-      const assistantReply = await maybeEnhanceReplyWithGemini(
-        baseReply,
-        req.prompt,
-        `verdict=BLOCKED riskScore=${firewall.riskScore}`
-      );
+      // [HIGH-02] Never invoke Gemini when firewall verdict is BLOCKED
+      const assistantReply = `BLOCKED by Pre-Trade Web3 Security Firewall: ${intent.recipient} scored ${firewall.riskScore}/100 (${firewall.summary}). No EIP-712 RiskAttestation was signed, so your ${intent.amountUi} ${intent.tokenSymbol} payment will not execute.`;
 
       return {
         intent,
@@ -424,7 +631,6 @@ export async function handleAgentChat(
     const baseReply = `Pre-Trade Firewall cleared ${intent.recipient} with verdict ${firewall.verdict} (Risk Score ${firewall.riskScore}/100) and signed an EIP-712 RiskAttestation. Ready to encrypt ${intent.amountUi} ${intent.tokenSymbol}${intent.memo ? ` for ${intent.memo}` : ""} and execute confidentially through CipherVaultGovernor.`;
     const assistantReply = await maybeEnhanceReplyWithGemini(
       baseReply,
-      req.prompt,
       `verdict=${firewall.verdict} riskScore=${firewall.riskScore} amount=${intent.amountUi}`
     );
 
@@ -498,7 +704,6 @@ export async function handleAgentChat(
     const baseReply = `Prepared MEV-shielded Dark Limit Order: ${intent.amountUi} ${intent.tokenSymbol} when ${intent.asset} ${comparatorStr} $${intent.triggerPriceUsd} (recipient ${intent.recipient}, Risk Score ${firewall.riskScore}/100). Both order size and trigger price will be encrypted on-chain as Zama FHE euint64 ciphertexts.`;
     const assistantReply = await maybeEnhanceReplyWithGemini(
       baseReply,
-      req.prompt,
       `darkOrder amount=${intent.amountUi} trigger=${intent.asset}${comparatorStr}$${intent.triggerPriceUsd}`
     );
 
@@ -536,11 +741,13 @@ export async function handleAgentChat(
     };
 
     const baseReply = `Pre-Trade Security Audit for ${intent.recipient}: Verdict **${firewall.verdict}** (Risk Score ${firewall.riskScore}/100) — ${firewall.summary}.`;
-    const assistantReply = await maybeEnhanceReplyWithGemini(
-      baseReply,
-      req.prompt,
-      `scan verdict=${firewall.verdict} riskScore=${firewall.riskScore}`
-    );
+    const assistantReply =
+      firewall.verdict === "BLOCKED"
+        ? baseReply
+        : await maybeEnhanceReplyWithGemini(
+            baseReply,
+            `scan verdict=${firewall.verdict} riskScore=${firewall.riskScore}`
+          );
 
     return {
       intent,
@@ -599,6 +806,25 @@ export async function handleAgentChat(
       actionPlan,
       readyAttestation: null,
       assistantReply: `CipherVault Agent is online on BSC Testnet (Chain ID ${chainId}). Firewall Signer ${config.firewallSignerAddress} is active, protecting cUSDCMock (${tokenAddress}) under Governor ${governorAddress}. Your encrypted per-tx and daily spend caps remain private on-chain.`,
+    };
+  }
+
+  if (intent.validationError) {
+    return {
+      intent,
+      promptGuard,
+      firewall: null,
+      actionPlan: {
+        executable: false,
+        requiresOnChainTx: false,
+        contractMethod: "none",
+        steps: [
+          `Input validation rejected request: ${intent.validationError}`,
+          "No EIP-712 RiskAttestation issued",
+        ],
+      },
+      readyAttestation: null,
+      assistantReply: `Unable to prepare transaction: ${intent.validationError}. Please provide a positive amount (up to 6 decimals) and a single unambiguous recipient address.`,
     };
   }
 

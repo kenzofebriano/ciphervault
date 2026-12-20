@@ -40,6 +40,33 @@
     {
       "inputs": [
         {
+          "internalType": "address",
+          "name": "auditor",
+          "type": "address"
+        }
+      ],
+      "name": "AuditorNotActive",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "auditor",
+          "type": "address"
+        },
+        {
+          "internalType": "uint48",
+          "name": "until",
+          "type": "uint48"
+        }
+      ],
+      "name": "AuditorStillActive",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
           "internalType": "uint256",
           "name": "orderId",
           "type": "uint256"
@@ -124,6 +151,11 @@
       "type": "error"
     },
     {
+      "inputs": [],
+      "name": "InvalidMarketPrice",
+      "type": "error"
+    },
+    {
       "inputs": [
         {
           "internalType": "uint8",
@@ -136,12 +168,33 @@
     },
     {
       "inputs": [],
+      "name": "InvalidOracleConfig",
+      "type": "error"
+    },
+    {
+      "inputs": [],
       "name": "InvalidShortString",
       "type": "error"
     },
     {
       "inputs": [],
       "name": "MaxAuditorsReached",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint64",
+          "name": "providedPrice",
+          "type": "uint64"
+        },
+        {
+          "internalType": "uint64",
+          "name": "oraclePrice",
+          "type": "uint64"
+        }
+      ],
+      "name": "OraclePriceDeviation",
       "type": "error"
     },
     {
@@ -179,6 +232,16 @@
         }
       ],
       "name": "SenderNotAllowedToUseHandle",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "SignedDarkOrderPriceRequired",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "StaleOraclePrice",
       "type": "error"
     },
     {
@@ -488,6 +551,56 @@
         {
           "indexed": true,
           "internalType": "address",
+          "name": "oracle",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint48",
+          "name": "maxStaleness",
+          "type": "uint48"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint16",
+          "name": "maxDeviationBps",
+          "type": "uint16"
+        }
+      ],
+      "name": "PriceOracleConfigured",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "required",
+          "type": "bool"
+        }
+      ],
+      "name": "SignedDarkOrderPriceRequirementUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
           "name": "token",
           "type": "address"
         },
@@ -593,6 +706,19 @@
     },
     {
       "inputs": [],
+      "name": "DARK_ORDER_ATTESTATION_TYPEHASH",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
       "name": "MAX_AUDITORS_PER_VAULT",
       "outputs": [
         {
@@ -684,6 +810,19 @@
     },
     {
       "inputs": [],
+      "name": "STATUS_INSUFFICIENT_BALANCE",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
       "name": "STATUS_NONE",
       "outputs": [
         {
@@ -728,6 +867,29 @@
         }
       ],
       "name": "cancelDarkOrder",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "oracle",
+          "type": "address"
+        },
+        {
+          "internalType": "uint48",
+          "name": "maxStaleness",
+          "type": "uint48"
+        },
+        {
+          "internalType": "uint16",
+          "name": "maxDeviationBps",
+          "type": "uint16"
+        }
+      ],
+      "name": "configurePriceOracle",
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
@@ -984,6 +1146,50 @@
           "internalType": "uint256",
           "name": "orderId",
           "type": "uint256"
+        },
+        {
+          "internalType": "uint64",
+          "name": "currentMarketPrice",
+          "type": "uint64"
+        },
+        {
+          "internalType": "uint8",
+          "name": "riskScore",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint48",
+          "name": "attestationExpiry",
+          "type": "uint48"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "nonce",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes",
+          "name": "firewallSig",
+          "type": "bytes"
+        }
+      ],
+      "name": "executeDarkOrderWithPriceAttestation",
+      "outputs": [
+        {
+          "internalType": "euint64",
+          "name": "transferred",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "orderId",
+          "type": "uint256"
         }
       ],
       "name": "getDarkOrder",
@@ -1213,6 +1419,43 @@
       "inputs": [
         {
           "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "auditor",
+          "type": "address"
+        }
+      ],
+      "name": "pruneExpiredAuditor",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        }
+      ],
+      "name": "requireSignedDarkOrderPrice",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "required",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
           "name": "auditor",
           "type": "address"
         }
@@ -1233,6 +1476,76 @@
       "name": "setEmergencyFreeze",
       "outputs": [],
       "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bool",
+          "name": "required",
+          "type": "bool"
+        }
+      ],
+      "name": "setRequireSignedDarkOrderPrice",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        }
+      ],
+      "name": "vaultOracleMaxDeviationBps",
+      "outputs": [
+        {
+          "internalType": "uint16",
+          "name": "maxDeviationBps",
+          "type": "uint16"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        }
+      ],
+      "name": "vaultOracleMaxStaleness",
+      "outputs": [
+        {
+          "internalType": "uint48",
+          "name": "maxStaleness",
+          "type": "uint48"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "vaultOwner",
+          "type": "address"
+        }
+      ],
+      "name": "vaultPriceOracle",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "oracle",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
       "type": "function"
     }
   ]

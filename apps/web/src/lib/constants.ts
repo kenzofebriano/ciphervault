@@ -18,10 +18,11 @@ export const OFFICIAL_ZAMA_BSC_TESTNET = {
 
 export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as `0x${string}`;
 
+const EVM_ADDR_REGEX = /^0x[0-9a-fA-F]{40}$/;
+
 export const DEFAULT_GOVERNOR_ADDRESS = (
   import.meta.env.VITE_GOVERNOR_ADDRESS &&
-  import.meta.env.VITE_GOVERNOR_ADDRESS.startsWith("0x") &&
-  import.meta.env.VITE_GOVERNOR_ADDRESS.length === 42
+  EVM_ADDR_REGEX.test(import.meta.env.VITE_GOVERNOR_ADDRESS)
     ? import.meta.env.VITE_GOVERNOR_ADDRESS
     : "0xd0fa73E5A22209c74fBbF39Db0973317bE5aFA53"
 ) as `0x${string}`;
@@ -50,7 +51,7 @@ export const RISK_ATTESTATION_TYPES = {
 export const EIP712_DOMAIN_NAME = "CipherVaultGovernor";
 export const EIP712_DOMAIN_VERSION = "1";
 
-export type SpendStatusCode = 0 | 1 | 2 | 3 | 4 | 5;
+export type SpendStatusCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface SpendStatusMeta {
   code: SpendStatusCode;
@@ -102,6 +103,13 @@ export const STATUS_CODES: Record<SpendStatusCode, SpendStatusMeta> = {
     label: "Dark Order Skipped",
     description: "Market price did not meet encrypted triggerPrice; branchlessly clamped to 0",
     tone: "amber",
+  },
+  6: {
+    code: 6,
+    constant: "STATUS_INSUFFICIENT_BALANCE",
+    label: "Insufficient Balance",
+    description: "ERC-7984 balance below clamped transfer amount; branchlessly settled 0",
+    tone: "crimson",
   },
 };
 

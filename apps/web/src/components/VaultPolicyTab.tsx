@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   AlertOctagon,
@@ -52,6 +52,17 @@ export const VaultPolicyTab: React.FC = () => {
   const [maxRiskInput, setMaxRiskInput] = useState<string>(String(maxRiskScore));
   const [agentInput, setAgentInput] = useState<string>(agentAddress);
   const [signerInput, setSignerInput] = useState<string>(firewallSignerAddress);
+  const [agentDirty, setAgentDirty] = useState<boolean>(false);
+  const [signerDirty, setSignerDirty] = useState<boolean>(false);
+
+  // Sync defaults from /api/health or on-chain vault meta if user hasn't edited fields
+  useEffect(() => {
+    if (!agentDirty) setAgentInput(agentAddress);
+  }, [agentAddress, agentDirty]);
+
+  useEffect(() => {
+    if (!signerDirty) setSignerInput(firewallSignerAddress);
+  }, [firewallSignerAddress, signerDirty]);
   const [lastPolicyProof, setLastPolicyProof] = useState<{
     maxPerTxHandle: `0x${string}`;
     dailyCapHandle: `0x${string}`;
@@ -68,23 +79,38 @@ export const VaultPolicyTab: React.FC = () => {
     }
   };
 
+  const MAX_UINT64_USDC = 1_000_000_000_000;
+  const DECIMAL_6_REGEX = /^\d+(\.\d{1,6})?$/;
+
   const handleConfigurePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    const parsedMax = Number(maxPerTxInput);
-    const parsedDaily = Number(dailyCapInput);
+    const maxTrim = maxPerTxInput.trim();
+    const dailyTrim = dailyCapInput.trim();
+    const parsedMax = Number(maxTrim);
+    const parsedDaily = Number(dailyTrim);
     const parsedRisk = Number(maxRiskInput);
 
-    if (!Number.isFinite(parsedMax) || parsedMax <= 0) {
-      setFormError("maxPerTx must be greater than 0.");
+    if (
+      !DECIMAL_6_REGEX.test(maxTrim) ||
+      !Number.isFinite(parsedMax) ||
+      parsedMax <= 0 ||
+      parsedMax > MAX_UINT64_USDC
+    ) {
+      setFormError("maxPerTx must be a positive number (up to 6 decimals, uint64-safe).");
       return;
     }
-    if (!Number.isFinite(parsedDaily) || parsedDaily < parsedMax) {
-      setFormError("dailyCap must be greater than or equal to maxPerTx.");
+    if (
+      !DECIMAL_6_REGEX.test(dailyTrim) ||
+      !Number.isFinite(parsedDaily) ||
+      parsedDaily < parsedMax ||
+      parsedDaily > MAX_UINT64_USDC
+    ) {
+      setFormError("dailyCap must be >= maxPerTx (up to 6 decimals, uint64-safe).");
       return;
     }
-    if (!Number.isFinite(parsedRisk) || parsedRisk < 1 || parsedRisk > 100) {
-      setFormError("maxRiskScore must be between 1 and 100.");
+    if (!Number.isInteger(parsedRisk) || parsedRisk < 1 || parsedRisk > 100) {
+      setFormError("maxRiskScore must be an integer between 1 and 100.");
       return;
     }
     if (
@@ -102,7 +128,9 @@ export const VaultPolicyTab: React.FC = () => {
       agentAddress: agentInput as `0x${string}`,
       firewallSignerAddress: signerInput as `0x${string}`,
     });
-    setLastPolicyProof(res);
+    if (res) {
+      setLastPolicyProof(res);
+    }
   };
 
   const operatorExpiryDate = new Date(operatorUntil * 1000).toLocaleDateString("en-US", {
@@ -184,7 +212,11 @@ export const VaultPolicyTab: React.FC = () => {
             />
             <button
               type="button"
-              disabled={busyAction !== null || Number(wrapAmount) <= 0}
+              disabled={
+                busyAction !== null ||
+                !Number.isFinite(Number(wrapAmount)) ||
+                Number(wrapAmount) <= 0
+              }
               onClick={() => wrapUsdcToCusdc(Number(wrapAmount))}
               className="pure-tactile-btn inline-flex items-center justify-center gap-2 rounded-full bg-[#F4F4F5] px-5 py-2.5 text-xs font-medium text-[#0A0A0C] shadow-sm hover:bg-white disabled:opacity-50"
             >
@@ -321,7 +353,10 @@ export const VaultPolicyTab: React.FC = () => {
                 <input
                   type="text"
                   value={agentInput}
-                  onChange={(e) => setAgentInput(e.target.value)}
+                  onChange={(e) => {
+                    setAgentDirty(true);
+                    setAgentInput(e.target.value);
+                  }}
                   className="vault-input font-mono text-xs"
                 />
               </div>
@@ -333,7 +368,10 @@ export const VaultPolicyTab: React.FC = () => {
                 <input
                   type="text"
                   value={signerInput}
-                  onChange={(e) => setSignerInput(e.target.value)}
+                  onChange={(e) => {
+                    setSignerDirty(true);
+                    setSignerInput(e.target.value);
+                  }}
                   className="vault-input font-mono text-xs"
                 />
               </div>
@@ -460,7 +498,7 @@ export const VaultPolicyTab: React.FC = () => {
                   <a
                     href={`${BSCSCAN_TESTNET_URL}/tx/${item.txHash}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="mt-1.5 inline-block pl-3.5 font-mono text-[11px] text-[#DFC496] hover:underline"
                   >
                     BscScan tx: {truncateHandle(item.txHash, 12, 8)}

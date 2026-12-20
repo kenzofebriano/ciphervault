@@ -43,12 +43,12 @@ async function main(): Promise<void> {
     __dirname,
     "..",
     "deployments",
-    "bscTestnet.json"
+    `${network.name}.json`
   );
 
   const deploymentPayload = {
-    chainId: 97,
-    network: "bscTestnet",
+    chainId: Number(net.chainId),
+    network: network.name,
     cipherVaultGovernor: governorAddress,
     cUSDCMock: process.env.CUSDC_MOCK_ADDRESS || DEFAULT_CUSDC_MOCK,
     usdcMock: process.env.USDC_MOCK_ADDRESS || DEFAULT_USDC_MOCK,
@@ -64,21 +64,35 @@ async function main(): Promise<void> {
 
   console.log(`Saved deployment manifest + ABI to ${deploymentPath}`);
 
-  // Auto-sync VITE_GOVERNOR_ADDRESS to apps/web/.env for zero-friction frontend binding
-  const webEnvPath = path.resolve(__dirname, "..", "..", "..", "apps", "web", ".env");
-  let webEnvContent = fs.existsSync(webEnvPath) ? fs.readFileSync(webEnvPath, "utf8") : "";
-  if (/^VITE_GOVERNOR_ADDRESS=/m.test(webEnvContent)) {
-    webEnvContent = webEnvContent.replace(
-      /^VITE_GOVERNOR_ADDRESS=.*$/m,
-      `VITE_GOVERNOR_ADDRESS=${governorAddress}`
+  // Only auto-sync VITE_GOVERNOR_ADDRESS to apps/web/.env when deploying to BSC Testnet (chainId 97)
+  if (net.chainId === 97n) {
+    const webEnvPath = path.resolve(
+      __dirname,
+      "..",
+      "..",
+      "..",
+      "apps",
+      "web",
+      ".env"
     );
-  } else {
-    webEnvContent =
-      (webEnvContent ? webEnvContent.trimEnd() + "\n" : "") +
-      `VITE_GOVERNOR_ADDRESS=${governorAddress}\n`;
+    let webEnvContent = fs.existsSync(webEnvPath)
+      ? fs.readFileSync(webEnvPath, "utf8")
+      : "";
+    if (/^VITE_GOVERNOR_ADDRESS=/m.test(webEnvContent)) {
+      webEnvContent = webEnvContent.replace(
+        /^VITE_GOVERNOR_ADDRESS=.*$/m,
+        `VITE_GOVERNOR_ADDRESS=${governorAddress}`
+      );
+    } else {
+      webEnvContent =
+        (webEnvContent ? webEnvContent.trimEnd() + "\n" : "") +
+        `VITE_GOVERNOR_ADDRESS=${governorAddress}\n`;
+    }
+    fs.writeFileSync(webEnvPath, webEnvContent, "utf8");
+    console.log(
+      `Auto-synced VITE_GOVERNOR_ADDRESS=${governorAddress} to ${webEnvPath}`
+    );
   }
-  fs.writeFileSync(webEnvPath, webEnvContent, "utf8");
-  console.log(`Auto-synced VITE_GOVERNOR_ADDRESS=${governorAddress} to ${webEnvPath}`);
 }
 
 main().catch((err) => {

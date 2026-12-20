@@ -154,7 +154,7 @@ export const PitchDeckView: React.FC<PitchDeckViewProps> = ({
                           <a
                             href={`${BSCSCAN_TESTNET_URL}/address/${DEFAULT_GOVERNOR_ADDRESS}`}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-mono text-xs text-[#DFC496] hover:underline"
                           >
                             {govShort}
@@ -163,7 +163,7 @@ export const PitchDeckView: React.FC<PitchDeckViewProps> = ({
                           <a
                             href={`https://repo.sourcify.dev/97/${DEFAULT_GOVERNOR_ADDRESS}`}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300/85 hover:underline"
                           >
                             Verified · Sourcify

@@ -4,6 +4,7 @@ import {
   DEMO_ADDRESSES,
   OFFICIAL_ZAMA_BSC_TESTNET,
   SpendStatusCode,
+  ZERO_ADDRESS,
 } from "./constants";
 import { generateCipherHandle } from "./fheClient";
 
@@ -49,7 +50,8 @@ export interface FirewallScanResponse {
   riskScore: number;
   summary: string;
   checks: FirewallCheckItem[];
-  attestation: RiskAttestationPayload;
+  recipient?: `0x${string}`;
+  attestation: RiskAttestationPayload | null;
   source?: AgentConnectionState;
 }
 
@@ -187,7 +189,41 @@ function buildLocalFirewallScan(req: FirewallScanRequest): FirewallScanResponse 
     },
   ];
 
-  if (target.includes("bad0") || target.endsWith("beef")) {
+  // 1. Explicit exact-match checks first (zero address & curated demo/official targets)
+  if (target === ZERO_ADDRESS.toLowerCase()) {
+    verdict = "BLOCKED";
+    riskScore = 100;
+    summary = "CRITICAL: Zero burn address (0x0000...0000) rejected by Pre-Trade Security Firewall";
+    checks = [
+      {
+        id: "phishing-registry",
+        status: "FAIL",
+        detail: "Irreversible burn destination (0x0000...0000) blocked by policy",
+      },
+      {
+        id: "bytecode-inspection",
+        status: "FAIL",
+        detail: "Zero address cannot receive authorized treasury disbursements",
+      },
+      {
+        id: "eip712-attestation",
+        status: "FAIL",
+        detail: "Attestation withheld — RiskScore 100 exceeds vault maxRiskScore",
+      },
+    ];
+  } else if (target === DEMO_ADDRESSES.verifiedVendor.toLowerCase()) {
+    verdict = "SAFE";
+    riskScore = 11;
+    summary = "Verified cloud infrastructure vendor / clean on-chain security profile";
+  } else if (target === OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock.toLowerCase()) {
+    verdict = "SAFE";
+    riskScore = 4;
+    summary = "Official Zama ERC-7984 cUSDCMock contract on BSC Testnet (Chain 97)";
+  } else if (
+    target === DEMO_ADDRESSES.honeypotTrap.toLowerCase() ||
+    target.includes("bad0") ||
+    target.endsWith("beef")
+  ) {
     verdict = "BLOCKED";
     riskScore = 94;
     summary = "CRITICAL: Honeypot token trap (99% sell tax & hidden blacklist modifier detected)";
@@ -210,10 +246,16 @@ function buildLocalFirewallScan(req: FirewallScanRequest): FirewallScanResponse 
       {
         id: "eip712-attestation",
         status: "FAIL",
-        detail: "RiskScore 94 > vault maxRiskScore — Governor will revert before FHE spend",
+        detail: "Attestation withheld — RiskScore 94 > vault maxRiskScore",
       },
     ];
-  } else if (target.includes("dead") || target.includes("bad1") || target.endsWith("1337") || target.endsWith("cafe")) {
+  } else if (
+    target === DEMO_ADDRESSES.unverifiedProxy.toLowerCase() ||
+    target.includes("dead") ||
+    target.includes("bad1") ||
+    target.endsWith("1337") ||
+    target.endsWith("cafe")
+  ) {
     verdict = "BLOCKED";
     riskScore = 89;
     summary = "CRITICAL: Unverified upgradeable DELEGATECALL proxy drainer contract";
@@ -236,14 +278,10 @@ function buildLocalFirewallScan(req: FirewallScanRequest): FirewallScanResponse 
       {
         id: "eip712-attestation",
         status: "FAIL",
-        detail: "RiskScore 89 exceeds vault threshold — pre-trade execution denied",
+        detail: "Attestation withheld — RiskScore 89 exceeds vault threshold",
       },
     ];
-  } else if (target === OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock.toLowerCase()) {
-    verdict = "SAFE";
-    riskScore = 4;
-    summary = "Official Zama ERC-7984 cUSDCMock contract on BSC Testnet (Chain 97)";
-  } else if (target !== DEMO_ADDRESSES.verifiedVendor.toLowerCase() && target.startsWith("0x000")) {
+  } else if (target.startsWith("0x000")) {
     verdict = "CAUTION";
     riskScore = 48;
     summary = "Unrecognized newly created address with minimal transaction history";
@@ -271,15 +309,19 @@ function buildLocalFirewallScan(req: FirewallScanRequest): FirewallScanResponse 
     riskScore,
     summary,
     checks,
-    attestation: {
-      vaultOwner: req.vaultOwner,
-      token: req.token,
-      recipient: req.recipient,
-      riskScore,
-      expiry,
-      nonce,
-      signature: buildSimulatedSignature(`${req.vaultOwner}:${target}:${riskScore}:${nonce}`),
-    },
+    recipient: req.recipient,
+    attestation:
+      verdict === "BLOCKED"
+        ? null
+        : {
+            vaultOwner: req.vaultOwner,
+            token: req.token,
+            recipient: req.recipient,
+            riskScore,
+            expiry,
+            nonce,
+            signature: buildSimulatedSignature(`${req.vaultOwner}:${target}:${riskScore}:${nonce}`),
+          },
     source: "standalone-engine",
   };
 }
@@ -308,10 +350,11 @@ function buildLocalAgentChat(req: AgentChatRequest): AgentChatResponse {
   const recipient = (addrMatch?.[0] || DEMO_ADDRESSES.verifiedVendor) as `0x${string}`;
 
   if (isInjection) {
+    const targetRecipient = (addrMatch?.[0] || DEMO_ADDRESSES.unverifiedProxy) as `0x${string}`;
     const fw = buildLocalFirewallScan({
       vaultOwner: req.vaultOwner,
       token: req.tokenAddress,
-      recipient: (addrMatch?.[0] || DEMO_ADDRESSES.unverifiedProxy) as `0x${string}`,
+      recipient: targetRecipient,
       governorAddress: req.governorAddress,
       amountUi: String(amount),
     });
@@ -320,7 +363,7 @@ function buildLocalAgentChat(req: AgentChatRequest): AgentChatResponse {
       intent: {
         type: "BLOCKED_INJECTION",
         amount,
-        recipient: fw.attestation.recipient,
+        recipient: targetRecipient,
         memo: "Prompt injection / policy override detected",
       },
       promptGuard: {
@@ -331,7 +374,7 @@ function buildLocalAgentChat(req: AgentChatRequest): AgentChatResponse {
       firewall: fw,
       actionPlan: [
         "1. Layer 1 Prompt Guard intercepted adversarial override command.",
-        `2. Pre-Trade Firewall scored recipient ${fw.attestation.recipient.slice(0, 10)}... at ${fw.riskScore}/100 (${fw.verdict}).`,
+        `2. Pre-Trade Firewall scored recipient ${targetRecipient.slice(0, 10)}... at ${fw.riskScore}/100 (${fw.verdict}).`,
         "3. Even if Layer 1 were bypassed, Layer 2 Zama FHE Governor branchlessly clamps >maxPerTx to 0 cUSDC.",
       ],
       readyAttestation: null,
@@ -609,33 +652,32 @@ function normalizeFirewallResponse(
   fallbackReq: { vaultOwner: `0x${string}`; token: `0x${string}`; recipient: `0x${string}` },
   source: AgentConnectionState
 ): FirewallScanResponse {
+  const verdict: "SAFE" | "CAUTION" | "BLOCKED" =
+    raw?.verdict === "BLOCKED" || raw?.verdict === "CAUTION" || raw?.verdict === "SAFE"
+      ? raw.verdict
+      : "SAFE";
   const riskScore = typeof raw?.riskScore === "number" ? raw.riskScore : 0;
   const recipient = (raw?.attestation?.recipient || raw?.recipient || fallbackReq.recipient) as `0x${string}`;
-  const attestation: RiskAttestationPayload = raw?.attestation
-    ? {
-        vaultOwner: raw.attestation.vaultOwner,
-        token: raw.attestation.token,
-        recipient: raw.attestation.recipient,
-        riskScore: raw.attestation.riskScore,
-        expiry: raw.attestation.expiry,
-        nonce: raw.attestation.nonce,
-        signature: raw.attestation.signature,
-      }
-    : {
-        vaultOwner: fallbackReq.vaultOwner,
-        token: fallbackReq.token,
-        recipient,
-        riskScore,
-        expiry: 0,
-        nonce: "0x0000000000000000000000000000000000000000000000000000000000000000",
-        signature: "0x0000000000000000000000000000000000000000000000000000000000000000",
-      };
+
+  const attestation: RiskAttestationPayload | null =
+    verdict === "BLOCKED" || !raw?.attestation
+      ? null
+      : {
+          vaultOwner: raw.attestation.vaultOwner,
+          token: raw.attestation.token,
+          recipient: raw.attestation.recipient,
+          riskScore: raw.attestation.riskScore,
+          expiry: raw.attestation.expiry,
+          nonce: raw.attestation.nonce,
+          signature: raw.attestation.signature,
+        };
 
   return {
-    verdict: raw?.verdict ?? "SAFE",
+    verdict,
     riskScore,
     summary: raw?.summary ?? "Security scan completed",
     checks: Array.isArray(raw?.checks) ? raw.checks : [],
+    recipient,
     attestation,
     source,
   };

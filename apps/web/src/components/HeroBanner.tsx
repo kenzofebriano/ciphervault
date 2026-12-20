@@ -69,7 +69,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onOpenRedTeam }) => {
                 <a
                   href={`${BSCSCAN_TESTNET_URL}/address/${governorAddress}`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#0D0D10]/90 px-3.5 py-1.5 font-mono text-[11px] text-zinc-300 hover:border-[#DFC496]/40 hover:text-[#DFC496] transition-[color,border-color] duration-200 ease-quart"
                 >
                   <span>Governor {govShort}</span>

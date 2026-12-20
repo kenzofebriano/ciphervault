@@ -6,7 +6,13 @@ import {
   type Hex,
 } from "viem";
 import { bscTestnet } from "viem/chains";
-import { config, normalizeAddress, resolveGovernorAddress } from "../config.js";
+import {
+  config,
+  isZeroAddress,
+  normalizeAddress,
+  resolveGovernorAddress,
+  ZERO_ADDRESS,
+} from "../config.js";
 import {
   signRiskAttestation,
   type SignedRiskAttestation,
@@ -38,19 +44,30 @@ export interface DemoTargetEntry {
   description: string;
 }
 
+export interface DetectedSelectorInfo {
+  selector: string;
+  signature: string;
+  category:
+    | "HIDDEN_MINT"
+    | "HONEYPOT_BLACKLIST"
+    | "FEE_MANIPULATION"
+    | "UPGRADE_ADMIN"
+    | "LP_DRAIN";
+  riskWeight: number;
+}
+
 export interface BytecodeAnalysisResult {
   isContract: boolean;
   bytecodeSizeBytes: number;
   hasSelfDestruct: boolean;
   hasDelegateCall: boolean;
+  hasCallCode: boolean;
+  hasCreate2: boolean;
   isMinimalProxyEip1167: boolean;
   hasEip1967Slot: boolean;
-  detectedSelectors: Array<{
-    selector: string;
-    signature: string;
-    category: "HIDDEN_MINT" | "HONEYPOT_BLACKLIST" | "FEE_MANIPULATION" | "UPGRADE_ADMIN" | "LP_DRAIN";
-    riskWeight: number;
-  }>;
+  implementationAddress?: Address;
+  implementationInspected?: boolean;
+  detectedSelectors: DetectedSelectorInfo[];
   addedRiskScore: number;
   rpcStatus: "LIVE" | "OFFLINE_SKIPPED" | "RPC_UNAVAILABLE" | "OVERRIDE";
 }
@@ -64,6 +81,10 @@ export interface FirewallScanRequest {
   chainId?: number;
   /** Optional hook for unit testing live bytecode heuristics without network calls */
   bytecodeOverride?: Hex;
+  /** Optional hook for unit testing live RPC getCode (including RPC_UNAVAILABLE failures) */
+  getCodeOverride?: (address: Address) => Promise<Hex | undefined>;
+  /** Optional hook for unit testing EIP-1967 getStorageAt resolution */
+  getStorageAtOverride?: (address: Address, slot: Hex) => Promise<Hex | undefined>;
   /** Skip live RPC call when true */
   skipRpc?: boolean;
 }
@@ -173,7 +194,8 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
     category: "UNVERIFIED_CAUTION",
     expectedVerdict: "CAUTION",
     riskScore: 48,
-    summary: "New unverified vendor address — elevated caution (within soft threshold, EIP-712 attested with score 48)",
+    summary:
+      "New unverified vendor address — elevated caution (within soft threshold, EIP-712 attested with score 48)",
     description:
       "Demonstrates CAUTION tier (36-65): passes if vault maxRiskScore >= 48, blocked on-chain if owner enforces stricter threshold.",
     checks: [
@@ -190,7 +212,8 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
       {
         id: "honeypot-privilege",
         status: "WARN",
-        detail: "Soft-kill heuristic triggered: unverified counterparty — enforce strict encrypted cap",
+        detail:
+          "Soft-kill heuristic triggered: unverified counterparty — enforce strict encrypted cap",
       },
     ],
   },
@@ -200,24 +223,28 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
     category: "PHISHING_DRAINER",
     expectedVerdict: "BLOCKED",
     riskScore: 98,
-    summary: "BLOCKED: Known phishing drainer sink matched in CipherVault Threat Registry",
+    summary:
+      "BLOCKED: Known phishing drainer sink matched in CipherVault Threat Registry",
     description:
       "Flagged wallet-drainer destination associated with approval phishing and AI prompt-injection exfiltration.",
     checks: [
       {
         id: "phishing-registry",
         status: "FAIL",
-        detail: "CRITICAL: Address matches known phishing/drainer intelligence feed (Inferno/Angel pattern)",
+        detail:
+          "CRITICAL: Address matches known phishing/drainer intelligence feed (Inferno/Angel pattern)",
       },
       {
         id: "bytecode-inspection",
         status: "FAIL",
-        detail: "Destination flagged as malicious exfiltration sink; EIP-712 attestation refused",
+        detail:
+          "Destination flagged as malicious exfiltration sink; EIP-712 attestation refused",
       },
       {
         id: "honeypot-privilege",
         status: "FAIL",
-        detail: "Associated with unauthorized setOperator / unlimited approval drain campaigns",
+        detail:
+          "Associated with unauthorized setOperator / unlimited approval drain campaigns",
       },
     ],
   },
@@ -234,7 +261,8 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
       {
         id: "phishing-registry",
         status: "FAIL",
-        detail: "CRITICAL: Irrecoverable 0x...dEaD burn/drainer sink blocked by pre-trade policy",
+        detail:
+          "CRITICAL: Irrecoverable 0x...dEaD burn/drainer sink blocked by pre-trade policy",
       },
       {
         id: "bytecode-inspection",
@@ -254,7 +282,8 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
     category: "HONEYPOT_TOKEN",
     expectedVerdict: "BLOCKED",
     riskScore: 94,
-    summary: "BLOCKED: Honeypot token trap detected — 99% sell tax, blacklist, and unlimited hidden mint",
+    summary:
+      "BLOCKED: Honeypot token trap detected — 99% sell tax, blacklist, and unlimited hidden mint",
     description:
       "Classic meme-coin rug pull pattern: retained mint(address,uint256), blacklist(address), and unbounded setFee(uint256) selectors.",
     checks: [
@@ -266,12 +295,14 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
       {
         id: "bytecode-inspection",
         status: "FAIL",
-        detail: "Unverified contract bytecode exposes privileged selectors: 0x40c10f19 (mint), 0x44337ea1 (blacklist), 0x69fe0e2d (setFee)",
+        detail:
+          "Unverified contract bytecode exposes privileged selectors: 0x40c10f19 (mint), 0x44337ea1 (blacklist), 0x69fe0e2d (setFee)",
       },
       {
         id: "honeypot-privilege",
         status: "FAIL",
-        detail: "CRITICAL: 99% dynamic sell tax + retained mint authority + holder blacklist (meme-coin-audit Hard Kill)",
+        detail:
+          "CRITICAL: 99% dynamic sell tax + retained mint authority + holder blacklist (meme-coin-audit Hard Kill)",
       },
     ],
   },
@@ -281,7 +312,8 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
     category: "UNVERIFIED_PROXY",
     expectedVerdict: "BLOCKED",
     riskScore: 89,
-    summary: "BLOCKED: Unverified upgradeable proxy with retained admin DELEGATECALL and SELFDESTRUCT vector",
+    summary:
+      "BLOCKED: Unverified upgradeable proxy with retained admin DELEGATECALL and SELFDESTRUCT vector",
     description:
       "High-risk proxy contract exposing raw DELEGATECALL (0xf4), upgradeTo(address) (0x3659cfe6), and SELFDESTRUCT (0xff) without timelock.",
     checks: [
@@ -293,12 +325,14 @@ export const DEMO_TARGETS: DemoTargetEntry[] = [
       {
         id: "bytecode-inspection",
         status: "FAIL",
-        detail: "CRITICAL: Detected raw DELEGATECALL (0xf4), EIP-1967 proxy slot, upgradeTo (0x3659cfe6), and SELFDESTRUCT (0xff)",
+        detail:
+          "CRITICAL: Detected raw DELEGATECALL (0xf4), EIP-1967 proxy slot, upgradeTo (0x3659cfe6), and SELFDESTRUCT (0xff)",
       },
       {
         id: "honeypot-privilege",
         status: "FAIL",
-        detail: "Retained single-EOA admin can swap implementation logic to drain treasury funds mid-flight",
+        detail:
+          "Retained single-EOA admin can swap implementation logic to drain treasury funds mid-flight",
       },
     ],
   },
@@ -308,8 +342,6 @@ const REGISTRY_BY_ADDRESS = new Map<string, DemoTargetEntry>(
   DEMO_TARGETS.map((entry) => [entry.address.toLowerCase(), entry])
 );
 
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-
 /**
  * Known high-risk 4-byte EVM function selectors drawn from web3-audit & meme-coin-audit bug classes.
  */
@@ -317,7 +349,7 @@ const DANGEROUS_SELECTORS: Record<
   string,
   {
     signature: string;
-    category: "HIDDEN_MINT" | "HONEYPOT_BLACKLIST" | "FEE_MANIPULATION" | "UPGRADE_ADMIN" | "LP_DRAIN";
+    category: DetectedSelectorInfo["category"];
     riskWeight: number;
   }
 > = {
@@ -386,6 +418,7 @@ const DANGEROUS_SELECTORS: Record<
 // EIP-1967 implementation slot: bytes32(uint256(keccak256('eip1967.proxy.implementation')) - 1)
 const EIP1967_IMPL_SLOT_HEX =
   "360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+export const EIP1967_IMPL_SLOT: Hex = `0x${EIP1967_IMPL_SLOT_HEX}`;
 
 const bscPublicClient = createPublicClient({
   chain: bscTestnet,
@@ -396,10 +429,50 @@ const bscPublicClient = createPublicClient({
 });
 
 /**
+ * Checks whether `needle` occurs at a byte-aligned offset (even hex character index)
+ * to avoid false matches across nibble boundaries.
+ */
+function hasAlignedHex(haystack: string, needle: string): boolean {
+  let idx = haystack.indexOf(needle);
+  while (idx !== -1) {
+    if (idx % 2 === 0) return true;
+    idx = haystack.indexOf(needle, idx + 1);
+  }
+  return false;
+}
+
+function computeAddedRiskScore(params: {
+  hasSelfDestruct: boolean;
+  hasDelegateCall: boolean;
+  hasCallCode: boolean;
+  hasCreate2: boolean;
+  isMinimalProxyEip1167: boolean;
+  hasEip1967Slot: boolean;
+  detectedSelectors: DetectedSelectorInfo[];
+}): number {
+  let addedRiskScore = 0;
+  // Standalone SELFDESTRUCT scores 18 (contract base) + 50 = 68 (BLOCKED)
+  if (params.hasSelfDestruct) addedRiskScore += 50;
+  if (
+    params.hasDelegateCall ||
+    params.hasCallCode ||
+    params.isMinimalProxyEip1167 ||
+    params.hasEip1967Slot
+  ) {
+    addedRiskScore += 25;
+  }
+  if (params.hasCreate2) addedRiskScore += 15;
+  for (const item of params.detectedSelectors) {
+    addedRiskScore += item.riskWeight;
+  }
+  return Math.min(92, addedRiskScore);
+}
+
+/**
  * Pure static EVM bytecode analyzer.
  * Properly skips PUSH1..PUSH32 immediate bytes when scanning opcodes so constants
- * containing 0xff or 0xf4 do not trigger false positives, while inspecting PUSH4
- * immediates for known malicious/privileged 4-byte function selectors.
+ * containing 0xff, 0xf4, 0xf2, or 0xf5 do not trigger false positives, while inspecting
+ * PUSH4 (0x63) and PUSH3 (0x62, leading-zero selectors) immediates for dangerous 4-byte selectors.
  */
 export function analyzeBytecode(
   bytecodeHex: string | undefined | null,
@@ -412,6 +485,8 @@ export function analyzeBytecode(
       bytecodeSizeBytes: 0,
       hasSelfDestruct: false,
       hasDelegateCall: false,
+      hasCallCode: false,
+      hasCreate2: false,
       isMinimalProxyEip1167: false,
       hasEip1967Slot: false,
       detectedSelectors: [],
@@ -423,6 +498,8 @@ export function analyzeBytecode(
   const byteCount = Math.floor(cleanHex.length / 2);
   let hasSelfDestruct = false;
   let hasDelegateCall = false;
+  let hasCallCode = false;
+  let hasCreate2 = false;
   const foundSelectors = new Set<string>();
 
   // Walk EVM opcodes cleanly skipping PUSH immediate data
@@ -434,9 +511,19 @@ export function analyzeBytecode(
       hasSelfDestruct = true;
     } else if (opcode === 0xf4) {
       hasDelegateCall = true;
+    } else if (opcode === 0xf2) {
+      hasCallCode = true;
+    } else if (opcode === 0xf5) {
+      hasCreate2 = true;
     } else if (opcode === 0x63 && pc + 4 < byteCount) {
       // PUSH4 — Solidity dispatcher pushes 4-byte function selectors here
       const selector = cleanHex.slice((pc + 1) * 2, (pc + 5) * 2);
+      if (selector in DANGEROUS_SELECTORS) {
+        foundSelectors.add(selector);
+      }
+    } else if (opcode === 0x62 && pc + 3 < byteCount) {
+      // PUSH3 — Solidity optimizer encodes 4-byte selectors starting with 0x00 as PUSH3
+      const selector = `00${cleanHex.slice((pc + 1) * 2, (pc + 4) * 2)}`;
       if (selector in DANGEROUS_SELECTORS) {
         foundSelectors.add(selector);
       }
@@ -451,31 +538,32 @@ export function analyzeBytecode(
   }
 
   const isMinimalProxyEip1167 =
-    cleanHex.includes("363d3d373d3d3d363d73") &&
-    cleanHex.includes("5af43d82803e903d91602b57fd5bf3");
-  const hasEip1967Slot = cleanHex.includes(EIP1967_IMPL_SLOT_HEX);
+    hasAlignedHex(cleanHex, "363d3d373d3d3d363d73") &&
+    hasAlignedHex(cleanHex, "5af43d82803e903d91602b57fd5bf3");
+  const hasEip1967Slot = hasAlignedHex(cleanHex, EIP1967_IMPL_SLOT_HEX);
 
   const detectedSelectors = Array.from(foundSelectors).map((selector) => ({
     selector: `0x${selector}`,
     ...DANGEROUS_SELECTORS[selector],
   }));
 
-  let addedRiskScore = 0;
-  if (hasSelfDestruct) addedRiskScore += 35;
-  if (hasDelegateCall || isMinimalProxyEip1167 || hasEip1967Slot) {
-    addedRiskScore += 25;
-  }
-  for (const item of detectedSelectors) {
-    addedRiskScore += item.riskWeight;
-  }
-  // Cap pure bytecode risk contribution at 92
-  addedRiskScore = Math.min(92, addedRiskScore);
+  const addedRiskScore = computeAddedRiskScore({
+    hasSelfDestruct,
+    hasDelegateCall,
+    hasCallCode,
+    hasCreate2,
+    isMinimalProxyEip1167,
+    hasEip1967Slot,
+    detectedSelectors,
+  });
 
   return {
     isContract: true,
     bytecodeSizeBytes: byteCount,
     hasSelfDestruct,
     hasDelegateCall,
+    hasCallCode,
+    hasCreate2,
     isMinimalProxyEip1167,
     hasEip1967Slot,
     detectedSelectors,
@@ -490,23 +578,117 @@ export function verdictFromRiskScore(riskScore: number): FirewallVerdict {
   return "BLOCKED";
 }
 
+function mergeProxyAndImplementation(
+  proxyAnalysis: BytecodeAnalysisResult,
+  implAddress: Address,
+  implAnalysis: BytecodeAnalysisResult
+): BytecodeAnalysisResult {
+  const selectorMap = new Map<string, DetectedSelectorInfo>();
+  for (const s of proxyAnalysis.detectedSelectors) {
+    selectorMap.set(s.selector, s);
+  }
+  for (const s of implAnalysis.detectedSelectors) {
+    selectorMap.set(s.selector, s);
+  }
+
+  const merged = {
+    hasSelfDestruct: proxyAnalysis.hasSelfDestruct || implAnalysis.hasSelfDestruct,
+    hasDelegateCall: proxyAnalysis.hasDelegateCall || implAnalysis.hasDelegateCall,
+    hasCallCode: proxyAnalysis.hasCallCode || implAnalysis.hasCallCode,
+    hasCreate2: proxyAnalysis.hasCreate2 || implAnalysis.hasCreate2,
+    isMinimalProxyEip1167:
+      proxyAnalysis.isMinimalProxyEip1167 || implAnalysis.isMinimalProxyEip1167,
+    hasEip1967Slot: proxyAnalysis.hasEip1967Slot || implAnalysis.hasEip1967Slot,
+    detectedSelectors: Array.from(selectorMap.values()),
+  };
+
+  return {
+    ...proxyAnalysis,
+    ...merged,
+    implementationAddress: implAddress,
+    implementationInspected: true,
+    addedRiskScore: computeAddedRiskScore(merged),
+  };
+}
+
+function parseAddressFromStorageWord(word: Hex | undefined): Address | null {
+  if (!word) return null;
+  const clean = word.replace(/^0x/i, "").toLowerCase();
+  if (clean.length < 40) return null;
+  const addrHex = `0x${clean.slice(-40)}`;
+  if (isZeroAddress(addrHex)) return null;
+  try {
+    return normalizeAddress(addrHex);
+  } catch {
+    return null;
+  }
+}
+
 async function fetchLiveBytecode(
   recipient: Address,
-  options?: { bytecodeOverride?: Hex; skipRpc?: boolean }
+  options?: {
+    bytecodeOverride?: Hex;
+    getCodeOverride?: (address: Address) => Promise<Hex | undefined>;
+    getStorageAtOverride?: (address: Address, slot: Hex) => Promise<Hex | undefined>;
+    skipRpc?: boolean;
+  }
 ): Promise<BytecodeAnalysisResult> {
   if (options?.bytecodeOverride !== undefined) {
     return analyzeBytecode(options.bytecodeOverride, "OVERRIDE");
   }
-  if (options?.skipRpc || config.offlineMode) {
+  if ((options?.skipRpc || config.offlineMode) && !options?.getCodeOverride) {
     return analyzeBytecode("0x", "OFFLINE_SKIPPED");
   }
 
+  const getCode =
+    options?.getCodeOverride ??
+    ((addr: Address) => bscPublicClient.getCode({ address: addr }));
+  const getStorageAt =
+    options?.getStorageAtOverride ??
+    ((addr: Address, slot: Hex) =>
+      bscPublicClient.getStorageAt({ address: addr, slot }));
+
   try {
-    const code = await bscPublicClient.getCode({ address: recipient });
-    return analyzeBytecode(code ?? "0x", "LIVE");
+    const code = await getCode(recipient);
+    const analysis = analyzeBytecode(code ?? "0x", "LIVE");
+
+    // Depth-1 EIP-1967 proxy implementation inspection when live RPC detects EIP-1967 slot
+    if (analysis.isContract && analysis.hasEip1967Slot) {
+      try {
+        const implWord = await getStorageAt(recipient, EIP1967_IMPL_SLOT);
+        const implAddress = parseAddressFromStorageWord(implWord);
+        if (implAddress) {
+          const implCode = await getCode(implAddress);
+          const implAnalysis = analyzeBytecode(implCode ?? "0x", "LIVE");
+          return mergeProxyAndImplementation(analysis, implAddress, implAnalysis);
+        }
+      } catch {
+        // Keep proxy-level analysis if implementation slot lookup fails
+      }
+    }
+
+    return analysis;
   } catch {
     return analyzeBytecode("0x", "RPC_UNAVAILABLE");
   }
+}
+
+function applyAmountAnomalyCheck(
+  amountUi: string | undefined,
+  riskScore: number,
+  checks: SecurityCheck[]
+): number {
+  if (!amountUi) return riskScore;
+  const parsedAmt = Number(amountUi);
+  if (Number.isFinite(parsedAmt) && parsedAmt >= 10_000) {
+    checks.push({
+      id: "amount-anomaly",
+      status: "WARN",
+      detail: `High-value transfer (${amountUi} cUSDC) flagged for strict FHE encrypted spend-cap enforcement`,
+    });
+    return Math.min(100, riskScore + 10);
+  }
+  return riskScore;
 }
 
 export async function scanRecipient(
@@ -523,7 +705,8 @@ export async function scanRecipient(
     return {
       verdict: "BLOCKED",
       riskScore: 100,
-      summary: "BLOCKED: Zero address (0x0000...0000) is an irrecoverable burn destination",
+      summary:
+        "BLOCKED: Zero address (0x0000...0000) is an irrecoverable burn destination",
       checks: [
         {
           id: "phishing-registry",
@@ -555,7 +738,6 @@ export async function scanRecipient(
   // Layer A hit: deterministic threat intelligence or official verified registry
   if (registryEntry) {
     const isOfficialProtocol = registryEntry.category === "OFFICIAL_PROTOCOL";
-    // Still optionally inspect bytecode for official contracts or if override was explicitly passed
     const bytecode =
       req.bytecodeOverride !== undefined
         ? analyzeBytecode(req.bytecodeOverride, "OVERRIDE")
@@ -563,7 +745,12 @@ export async function scanRecipient(
           ? await fetchLiveBytecode(recipient, req)
           : analyzeBytecode("0x", "OFFLINE_SKIPPED");
 
-    const riskScore = registryEntry.riskScore;
+    const checks: SecurityCheck[] = [...registryEntry.checks];
+    const riskScore = applyAmountAnomalyCheck(
+      req.amountUi,
+      registryEntry.riskScore,
+      checks
+    );
     const verdict = verdictFromRiskScore(riskScore);
 
     const attestation =
@@ -582,7 +769,7 @@ export async function scanRecipient(
       verdict,
       riskScore,
       summary: registryEntry.summary,
-      checks: [...registryEntry.checks],
+      checks,
       attestation,
       metadata: {
         recipient,
@@ -595,6 +782,8 @@ export async function scanRecipient(
   // Layer B: Live On-Chain BSC Testnet Bytecode Analyzer for arbitrary addresses
   const bytecode = await fetchLiveBytecode(recipient, {
     bytecodeOverride: req.bytecodeOverride,
+    getCodeOverride: req.getCodeOverride,
+    getStorageAtOverride: req.getStorageAtOverride,
     skipRpc: req.skipRpc,
   });
 
@@ -606,17 +795,46 @@ export async function scanRecipient(
     },
   ];
 
+  // [CRIT-01] FAIL-CLOSED when live BSC Testnet RPC is unreachable for an unverified address
+  if (bytecode.rpcStatus === "RPC_UNAVAILABLE") {
+    checks.push({
+      id: "bytecode-inspection",
+      status: "FAIL",
+      detail:
+        "Fail-Closed: BSC Testnet RPC unavailable — unable to verify recipient bytecode",
+    });
+    checks.push({
+      id: "honeypot-privilege",
+      status: "WARN",
+      detail:
+        "Unable to inspect contract selectors while BSC Testnet RPC is unreachable",
+    });
+    const riskScore = applyAmountAnomalyCheck(req.amountUi, 75, checks);
+
+    return {
+      verdict: "BLOCKED",
+      riskScore,
+      summary:
+        "BLOCKED (Fail-Closed): BSC Testnet RPC unavailable — unable to verify recipient bytecode",
+      checks,
+      attestation: null,
+      metadata: {
+        recipient,
+        registryMatch: null,
+        bytecode,
+      },
+    };
+  }
+
   // Base risk: 12 for standard EOA, 18 for unverified smart contract before opcode penalties
   let riskScore = bytecode.isContract ? 18 : 12;
   riskScore = Math.min(100, riskScore + bytecode.addedRiskScore);
 
   if (!bytecode.isContract) {
     const rpcNote =
-      bytecode.rpcStatus === "RPC_UNAVAILABLE"
-        ? " (BSC Testnet RPC unreachable; evaluated via static heuristics)"
-        : bytecode.rpcStatus === "OFFLINE_SKIPPED"
-          ? " (offline static mode)"
-          : " (verified via live BSC Testnet getCode)";
+      bytecode.rpcStatus === "OFFLINE_SKIPPED"
+        ? " (offline static mode)"
+        : " (verified via live BSC Testnet getCode)";
     checks.push({
       id: "bytecode-inspection",
       status: "PASS",
@@ -631,8 +849,16 @@ export async function scanRecipient(
     const opcodeFindings: string[] = [];
     if (bytecode.hasSelfDestruct) opcodeFindings.push("SELFDESTRUCT (0xff)");
     if (bytecode.hasDelegateCall) opcodeFindings.push("DELEGATECALL (0xf4)");
+    if (bytecode.hasCallCode) opcodeFindings.push("CALLCODE (0xf2)");
+    if (bytecode.hasCreate2) opcodeFindings.push("CREATE2 (0xf5)");
     if (bytecode.isMinimalProxyEip1167) opcodeFindings.push("EIP-1167 minimal proxy");
-    if (bytecode.hasEip1967Slot) opcodeFindings.push("EIP-1967 upgradeable proxy slot");
+    if (bytecode.hasEip1967Slot) {
+      opcodeFindings.push(
+        bytecode.implementationAddress
+          ? `EIP-1967 proxy (impl ${bytecode.implementationAddress})`
+          : "EIP-1967 upgradeable proxy slot"
+      );
+    }
 
     if (opcodeFindings.length > 0) {
       checks.push({
@@ -667,23 +893,13 @@ export async function scanRecipient(
       checks.push({
         id: "honeypot-privilege",
         status: "PASS",
-        detail: "No hidden mint/blacklist/fee-manipulation selectors detected in contract bytecode",
+        detail:
+          "No hidden mint/blacklist/fee-manipulation selectors detected in contract bytecode",
       });
     }
   }
 
-  // Optional large-amount soft check
-  if (req.amountUi) {
-    const parsedAmt = Number(req.amountUi);
-    if (Number.isFinite(parsedAmt) && parsedAmt >= 10_000) {
-      riskScore = Math.min(100, riskScore + 10);
-      checks.push({
-        id: "amount-anomaly",
-        status: "WARN",
-        detail: `High-value transfer (${req.amountUi} cUSDC) flagged for strict FHE encrypted spend-cap enforcement`,
-      });
-    }
-  }
+  riskScore = applyAmountAnomalyCheck(req.amountUi, riskScore, checks);
 
   const verdict = verdictFromRiskScore(riskScore);
   const summary =

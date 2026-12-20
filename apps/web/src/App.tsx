@@ -166,7 +166,7 @@ export const App: React.FC = () => {
             <a
               href={`${BSCSCAN_TESTNET_URL}/address/${DEFAULT_GOVERNOR_ADDRESS}`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[#DFC496] hover:underline"
             >
               Governor {truncateAddress(DEFAULT_GOVERNOR_ADDRESS)}
@@ -175,7 +175,7 @@ export const App: React.FC = () => {
             <a
               href={`${BSCSCAN_TESTNET_URL}/address/${OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock}`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 hover:text-zinc-200 transition-colors duration-200 ease-quart"
             >
               cUSDCMock {truncateAddress(OFFICIAL_ZAMA_BSC_TESTNET.cUSDCMock)}
@@ -184,7 +184,7 @@ export const App: React.FC = () => {
             <a
               href={`${BSCSCAN_TESTNET_URL}/address/${OFFICIAL_ZAMA_BSC_TESTNET.acl}`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 hover:text-zinc-200 transition-colors duration-200 ease-quart"
             >
               ACL {truncateAddress(OFFICIAL_ZAMA_BSC_TESTNET.acl)}
@@ -193,7 +193,7 @@ export const App: React.FC = () => {
             <a
               href={`${BSCSCAN_TESTNET_URL}/address/${OFFICIAL_ZAMA_BSC_TESTNET.kmsVerifier}`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 hover:text-zinc-200 transition-colors duration-200 ease-quart"
             >
               KMSVerifier {truncateAddress(OFFICIAL_ZAMA_BSC_TESTNET.kmsVerifier)}
